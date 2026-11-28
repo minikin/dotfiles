@@ -96,7 +96,7 @@ login() {
     else
       say "open it yourself: $DEVVM_SIGNIN_URL"
     fi
-    if { exec 3</dev/tty; } 2>/dev/null; then
+    if [[ -t 2 ]] && { exec 3</dev/tty; } 2>/dev/null; then
       printf 'devvm: press Enter once the AWS access portal shows your accounts ' >&2
       read -r _ <&3 || true
       exec 3<&-

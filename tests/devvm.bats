@@ -168,6 +168,115 @@ ssh dev-vm ready=i-0123456789abcdef0"
   [ "$(cat "$STUB_LOG")" = $'open https://idp.example.com/app\naws sso login --profile dev-vm' ]
 }
 
+@test "devvm: login with non-tty stderr does not hang on /dev/tty even when a controlling tty exists" {
+  py=$(command -v python3 || true)
+  [ -n "$py" ] || skip "python3 not installed"
+  PATH="$STUBS:/usr/bin:/bin" DEVVM_REGION=us-east-1 DEVVM_SIGNIN_URL=https://idp.example.com/app \
+    run "$py" -c '
+import fcntl, os, pty, subprocess, sys, termios
+
+master, slave = pty.openpty()
+def setup_ctty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    [sys.argv[1], "login"],
+    stdin=subprocess.DEVNULL,
+    stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE,
+    preexec_fn=setup_ctty,
+)
+try:
+    out, err = proc.communicate(timeout=5)
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+    print("devvm hung on /dev/tty with non-tty stderr", file=sys.stderr)
+    sys.exit(1)
+finally:
+    os.close(slave)
+    os.close(master)
+sys.stderr.buffer.write(err)
+sys.exit(proc.returncode)
+' "$REPO_ROOT/bin/devvm"
+  [ "$status" -eq 0 ]
+  [[ $output != *"press Enter"* ]] || false
+  grep -q 'open https://idp.example.com/app' "$STUB_LOG"
+  grep -q 'aws sso login --profile dev-vm' "$STUB_LOG"
+}
+
+@test "devvm: login prompts on /dev/tty when stderr is a terminal even if stdin is not (ssh ProxyCommand)" {
+  py=$(command -v python3 || true)
+  [ -n "$py" ] || skip "python3 not installed"
+  PATH="$STUBS:/usr/bin:/bin" DEVVM_REGION=us-east-1 DEVVM_SIGNIN_URL=https://idp.example.com/app \
+    run "$py" -c '
+import errno, fcntl, os, pty, select, subprocess, sys, termios, time
+
+master, slave = pty.openpty()
+def setup_ctty():
+    os.setsid()
+    fcntl.ioctl(slave, termios.TIOCSCTTY, 0)
+
+proc = subprocess.Popen(
+    [sys.argv[1], "login"],
+    stdin=subprocess.DEVNULL,
+    stdout=subprocess.PIPE,
+    stderr=slave,
+    preexec_fn=setup_ctty,
+)
+os.close(slave)
+
+chunks = []
+sent_enter = False
+deadline = time.monotonic() + 5.0
+try:
+    while time.monotonic() < deadline:
+        remaining = deadline - time.monotonic()
+        r, _, _ = select.select([master], [], [], min(0.1, max(0.0, remaining)))
+        if r:
+            try:
+                data = os.read(master, 4096)
+            except OSError as exc:
+                if exc.errno == errno.EIO:
+                    break
+                raise
+            if not data:
+                break
+            chunks.append(data)
+            if not sent_enter and b"press Enter" in b"".join(chunks):
+                os.write(master, b"\n")
+                sent_enter = True
+        elif proc.poll() is not None:
+            break
+    if not sent_enter:
+        proc.kill()
+        proc.wait()
+        sys.stderr.buffer.write(b"".join(chunks))
+        print("devvm did not prompt on /dev/tty within timeout", file=sys.stderr)
+        sys.exit(1)
+    rc = proc.wait(timeout=max(0.1, deadline - time.monotonic()))
+except subprocess.TimeoutExpired:
+    proc.kill()
+    proc.wait()
+    sys.stderr.buffer.write(b"".join(chunks))
+    print("devvm timed out after Enter", file=sys.stderr)
+    sys.exit(1)
+finally:
+    os.close(master)
+
+out = proc.stdout.read()
+proc.stdout.close()
+sys.stdout.buffer.write(b"".join(chunks))
+sys.stdout.buffer.write(out)
+sys.exit(rc)
+' "$REPO_ROOT/bin/devvm"
+  [ "$status" -eq 0 ]
+  [[ $output == *"press Enter"* ]] || false
+  grep -q 'open https://idp.example.com/app' "$STUB_LOG"
+  grep -q 'aws sso login --profile dev-vm' "$STUB_LOG"
+}
+
 @test "devvm: proxy signs in, starts the VM and keeps stdout for the ssh channel" {
   export STUB_REGION=us-east-1
   PATH="$STUBS:/usr/bin:/bin" run --separate-stderr "$REPO_ROOT/bin/devvm" proxy i-0123456789abcdef0 22 </dev/null

@@ -46,7 +46,7 @@ Otherwise set these in the environment or as `KEY=value` lines in
 | `DEVVM_HOST` | `dev-vm` | The ssh host alias. Its `HostName`, from `ssh -G`, is the instance ID. |
 | `DEVVM_PROFILE` | the host alias | The AWS CLI profile. |
 | `DEVVM_REGION` | the profile's `region` | The AWS region. |
-| `DEVVM_SIGNIN_URL` | none | A page `devvm` opens before `aws sso login`, then waits for Enter. |
+| `DEVVM_SIGNIN_URL` | none | A page `devvm` opens before `aws sso login`, then waits for Enter when stderr is a terminal. |
 | `DEVVM_WAIT` | `300` | Seconds to poll the SSM agent for `Online` after EC2 reaches `running`. |
 
 `devvm proxy` runs with the `DEVVM_PROFILE` and `DEVVM_REGION` of the
@@ -64,8 +64,9 @@ this hint when the sign-in fails.
 
 To skip the detour, copy the Amazon tile's link from the app launcher into
 `DEVVM_SIGNIN_URL`. `devvm` then opens it before every sign-in and waits for
-Enter. In `devvm proxy` under Remote-SSH, which has no terminal, it opens
-the page and goes straight on to `aws sso login`.
+Enter whenever stderr is a terminal, including terminal `ssh dev-vm`. When
+stderr is not a terminal, such as under Remote-SSH or piped runs, it opens the
+page and goes straight on to `aws sso login`.
 
 ## Troubleshooting
 

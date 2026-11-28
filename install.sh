@@ -38,6 +38,12 @@ link() {  # link <repo-relative src> <dest>
   if [[ $dest -ef $src ]]; then
     echo "ok   $dest"; return
   fi
+  # Never displace a real gh binary at ~/.local/bin/gh with a backup move.
+  if [[ $1 == bin/gh && -f $dest && ! -L $dest && -x $dest ]] &&
+    ! head -c 4096 "$dest" 2>/dev/null | LC_ALL=C grep -aF 'DOTFILES_GH_WRAPPER' >/dev/null 2>&1; then
+    echo "skip $dest: existing executable is not the dotfiles gh wrapper; move it to another PATH directory (e.g. /usr/local/bin/gh) and re-run ./install.sh" >&2
+    return
+  fi
   run mkdir -p "$(dirname "$dest")"
   if [[ -e $dest || -L $dest ]]; then
     run mv "$dest" "$dest.bak-$STAMP"
@@ -147,6 +153,7 @@ link bin/agent-preflight      "$HOME/.local/bin/agent-preflight"
 link bin/dotfiles-update      "$HOME/.local/bin/dotfiles-update"
 link bin/devvm                "$HOME/.local/bin/devvm"
 link bin/t3-server-setup      "$HOME/.local/bin/t3-server-setup"
+link bin/gh                   "$HOME/.local/bin/gh"
 
 # Ghostty on macOS also reads this file *after* ~/.config/ghostty/config; an empty or stale
 # copy silently overrides settings, so move it aside.

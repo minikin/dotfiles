@@ -33,6 +33,7 @@ personal_identity() {
   if [ "${1:-}" = with-key ]; then
     git config -f "$PFILE" user.signingkey "$PFILE_KEY"
     git config -f "$PFILE" gpg.ssh.program /usr/bin/false
+    git config -f "$PFILE" github.user personal-gh
   fi
 }
 
@@ -46,12 +47,14 @@ personal_identity() {
   [ "$(git -C "$REPO" config --local user.email)" = personal@example.org ]
   [ "$(git -C "$REPO" config --local user.signingkey)" = "$PFILE_KEY" ]
   [ "$(git -C "$REPO" config --local gpg.ssh.program)" = /usr/bin/false ]
+  [ "$(git -C "$REPO" config --local github.user)" = personal-gh ]
 }
 
 @test "sign-as personal: without its own key sets only the email and keeps the main key" {
   personal_identity
   git -C "$REPO" config --local user.signingkey stale-key
   git -C "$REPO" config --local gpg.ssh.program stale-prog
+  git -C "$REPO" config --local github.user stale-gh
   jj -R "$REPO" config set --repo signing.key stale-key
   run_sign "sign-as personal"
   [ "$status" -eq 0 ]
@@ -62,6 +65,8 @@ personal_identity() {
   run git -C "$REPO" config --local user.signingkey
   [ "$status" -ne 0 ]
   run git -C "$REPO" config --local gpg.ssh.program
+  [ "$status" -ne 0 ]
+  run git -C "$REPO" config --local github.user
   [ "$status" -ne 0 ]
 }
 
@@ -83,7 +88,7 @@ personal_identity() {
   for k in user.email signing.key signing.backends.ssh.program; do
     jj_repo_unset "$k" || { echo "jj still has $k"; return 1; }
   done
-  for k in user.email user.signingkey gpg.ssh.program core.sshCommand; do
+  for k in user.email user.signingkey gpg.ssh.program core.sshCommand github.user; do
     run git -C "$REPO" config --local "$k"
     [ "$status" -ne 0 ] || { echo "git still has $k"; return 1; }
   done
@@ -104,4 +109,20 @@ personal_identity() {
   run zsh -f -c "source '$REPO_ROOT/zsh/sign.zsh'; cd '$HOME' && sign-as status"
   [ "$status" -ne 0 ]
   [[ $output == *"not in a repo"* ]] || false
+}
+
+@test "sign-as: handles multi-valued local github.user cleanly" {
+  personal_identity with-key
+  git -C "$REPO" config --local --add github.user first-gh
+  git -C "$REPO" config --local --add github.user second-gh
+
+  run_sign "sign-as personal"
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$REPO" config --local --get-all github.user)" = "personal-gh" ]
+
+  git -C "$REPO" config --local --add github.user extra-gh
+  run_sign "sign-as work"
+  [ "$status" -eq 0 ]
+  run git -C "$REPO" config --local --get-all github.user
+  [ "$status" -ne 0 ]
 }

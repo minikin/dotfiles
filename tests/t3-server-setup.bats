@@ -697,3 +697,11 @@ JSON
   [[ $output == *"warn OPENAI_API_KEY is set"* ]] || false
   [[ $output != *"secret-value-xyz"* ]] || false
 }
+
+@test "t3-server-setup: reports gh CLI not found when only the bin/gh wrapper is on PATH" {
+  ln -sf "$REPO_ROOT/bin/gh" "$STUBS/gh"
+  run_setup --check
+  [ "$status" -eq 0 ]
+  [[ $output == *"gh CLI not found"* ]] || false
+  [[ $output != *"gh is not signed in"* ]] || false
+}

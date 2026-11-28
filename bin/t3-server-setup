@@ -552,7 +552,7 @@ for var in ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY CODEX_API_KEY C
   fi
 done
 
-if command -v gh >/dev/null 2>&1; then
+if command -v gh >/dev/null 2>&1 && gh --version >/dev/null 2>&1; then
   if gh auth status >/dev/null 2>&1; then
     ok "gh authenticated"
   else

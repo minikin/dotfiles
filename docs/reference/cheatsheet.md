@@ -209,7 +209,7 @@ Guide: [Updating the dotfiles](../guides/updating.md).
 | `just drift` | `linked`, `elsewhere`, `same (copy)`, `DIFFERS` or `missing` per live file |
 | `just doctor` | `just drift`, `agent-preflight` and `brew bundle check` in one run, exit 1 when preflight or brew fails |
 | `dotfiles-update [--greedy]` / `just update` | Update Homebrew (Brewfile, then everything outdated), agy, mise global tools, uv tools, rustup and mas, then print the Codex, Claude and agy versions. The agent casks always get the newest release, `--greedy` adds every other self-updating cask, `--dry-run` prints the commands |
-| `just test-bash32` | The drift, statusline, install, hooks and t3-server-setup suites under `/bin/bash` 3.2, as CI runs them |
+| `just test-bash32` | The drift, statusline, install, hooks, t3-server-setup and gh suites under `/bin/bash` 3.2, as CI runs them |
 | `just commits [range]` | Conventional Commits check, default `origin/main..HEAD` |
 | `just infra-up` / `just infra-down` | Same as `infra up` / `infra down` |
 

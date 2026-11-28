@@ -105,6 +105,7 @@ The script prints a `==` header before each step.
 | `bin/dotfiles-update`    | `~/.local/bin/dotfiles-update`        |
 | `bin/devvm`              | `~/.local/bin/devvm`                  |
 | `bin/t3-server-setup`    | `~/.local/bin/t3-server-setup`        |
+| `bin/gh`                 | `~/.local/bin/gh`                     |
 
 Each link is an absolute symlink to the file in the checkout. For each
 destination:
@@ -116,6 +117,10 @@ destination:
 2. Otherwise it creates the parent directory, moves anything at the
    destination (a file, a directory or a broken link) to
    `<dest>.bak-<stamp>`, and creates the link.
+
+If `~/.local/bin/gh` is already a regular executable that is not this wrapper
+(such as a standalone `gh` binary), `install.sh` skips it with a warning
+instead of moving it aside.
 
 After the links, if
 `~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` exists,

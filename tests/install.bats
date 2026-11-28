@@ -941,3 +941,27 @@ STUB
   [ "$(count_backups)" -eq "$before_backups" ]
   [[ $output != *"+ ln -s"* ]] || false
 }
+
+@test "install: preserves a non-wrapper executable at ~/.local/bin/gh while replacing an unlinked wrapper copy" {
+  mkdir -p "$HOME/.local/bin"
+  printf '#!/bin/sh\necho real-gh-binary\n' > "$HOME/.local/bin/gh"
+  chmod +x "$HOME/.local/bin/gh"
+
+  run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"skip $HOME/.local/bin/gh: existing executable is not the dotfiles gh wrapper"* ]] || false
+  [ ! -L "$HOME/.local/bin/gh" ]
+  grep -qx 'echo real-gh-binary' "$HOME/.local/bin/gh"
+  local gh_backups=("$HOME/.local/bin"/gh.bak-*)
+  [ ! -e "${gh_backups[0]}" ]
+
+  printf '#!/bin/bash\n# DOTFILES_GH_WRAPPER\necho old-copy\n' > "$HOME/.local/bin/gh"
+  chmod +x "$HOME/.local/bin/gh"
+  run_install
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.local/bin/gh" ]
+  [[ $HOME/.local/bin/gh -ef $DOTFILES/bin/gh ]] || false
+  gh_backups=("$HOME/.local/bin"/gh.bak-*)
+  [ "${#gh_backups[@]}" -eq 1 ]
+  [ -f "${gh_backups[0]}" ]
+}

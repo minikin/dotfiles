@@ -660,17 +660,16 @@ sign-as [work|personal|status]
 | Mode               | jj (`--repo` config)                                                 | git (`--local` config)                                                  |
 | ------------------ | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `status` (default) | nothing                                                              | nothing                                                                 |
-| `personal`         | sets `user.email`, `signing.key`, `signing.backends.ssh.program` (the key and program are unset instead when the second identity has no key) | sets `user.email`, `user.signingkey`, `gpg.ssh.program`, `core.sshCommand` |
-| `work`             | unsets the same three, back to the main identity                     | unsets the same four                                                    |
+| `personal`         | sets `user.email`, `signing.key`, `signing.backends.ssh.program` (the key and program are unset instead when the second identity has no key) | sets `user.email`, `user.signingkey`, `gpg.ssh.program`, `core.sshCommand`, `github.user` |
+| `work`             | unsets the same three, restoring inherited config                     | unsets the same five, restoring inherited config                        |
 
-`personal` reads its four values from `~/.config/git/personal.gitconfig`
-(`user.email`, `user.signingkey`, `gpg.ssh.program`, `core.sshCommand`). With
+`personal` reads its five values from `~/.config/git/personal.gitconfig`
+(`user.email`, `user.signingkey`, `gpg.ssh.program`, `core.sshCommand`, `github.user`). With
 one identity that file does not exist, and it returns 1 with
 `no second identity set up: move ~/.config/jj/conf.d/identity.toml aside, re-run install.sh and answer yes to the second identity`.
 It also returns 1 with `fill in <file> first` when `user.email` there is empty or the
-placeholder `PERSONAL_EMAIL`. `core.sshCommand` is optional: when the file has
-none, `sign-as personal` removes any per-repo `core.sshCommand` and git uses the
-default ssh. `install.sh` never writes it. When the file has no
+placeholder `PERSONAL_EMAIL`. `core.sshCommand` and `github.user` are optional: when the file has
+none, `sign-as personal` removes any per-repo override instead. `install.sh` never writes them. When the file has no
 `user.signingkey`, the second identity has no key of its own, so `personal`
 unsets the per-repo key and signer in jj and git and the main key signs.
 

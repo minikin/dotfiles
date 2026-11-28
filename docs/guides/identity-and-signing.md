@@ -185,28 +185,30 @@ section from `identity.toml`, and add it later.
 ## Override per repo with `sign-as`
 
 `sign-as personal` switches one repo to the second identity, and `sign-as work`
-returns it to the main identity. Use it for a repo outside the second
-identity's folder that belongs to that identity, or for a main-identity repo
-inside the folder:
+removes the per-repo overrides to restore inherited config (the main identity
+outside `$DOTFILES_PERSONAL_DIR`, or the second identity via `includeIf` and the
+folder match inside it). Use `sign-as personal` for a repo outside the second
+identity's folder that belongs to that identity:
 
 ```sh
 cd ~/src/side-project
 sign-as status       # current jj and git email, last 12 characters of each key
 sign-as personal     # use the second identity in this repo
-sign-as work         # remove the override, back to the main identity
+sign-as work         # remove per-repo overrides, restore inherited config
 ```
 
-`sign-as personal` reads `user.email`, `user.signingkey`, `gpg.ssh.program`
-and `core.sshCommand` from `~/.config/git/personal.gitconfig`. With one
+`sign-as personal` reads `user.email`, `user.signingkey`, `gpg.ssh.program`,
+`core.sshCommand` and `github.user` from `~/.config/git/personal.gitconfig`. With one
 identity that file does not exist, and it refuses with
 `no second identity set up: move ~/.config/jj/conf.d/identity.toml aside, re-run install.sh and answer yes to the second identity`.
 It also refuses, asking you to fill in the file first, while it has no
 `user.email`. Then it sets `user.email`, `signing.key` and
 `signing.backends.ssh.program` with `jj config set --repo`, which every
-workspace of the repo shares, and the matching keys with
+workspace of the repo shares, and the matching keys plus `github.user` with
 `git config --local`. When that file has no `user.signingkey`, it unsets
 the per-repo key and signer instead, so the main key signs. `sign-as work`
-unsets all of them.
+unsets all of them and restores inherited config (still the second identity
+inside `$DOTFILES_PERSONAL_DIR`, and the main identity outside).
 
 Both modes then update the author of `@` with
 `jj metaedit --update-author -r @` when it no longer matches:
@@ -226,3 +228,29 @@ unlocked (1Password must be running for `op-ssh-sign`), and compare the key
 in `identity.toml` with the agent's key. Agents are told to stop and report a
 signing failure instead of working around it, see
 [Claude Code](claude-code.md).
+
+## Per-folder `gh` account
+
+`install.sh` links `bin/gh` to `~/.local/bin/gh`. When you run `gh`, it picks an
+account in this order instead of requiring `gh auth switch`:
+
+1. A per-repo `github.user` in `--local` git config, set manually or with
+   `sign-as personal`.
+2. `github.user` in `~/.config/git/personal.gitconfig` when the working directory
+   is inside `$DOTFILES_PERSONAL_DIR`.
+3. Inherited git config (`git config --includes --get github.user`), inside or
+   outside a repo.
+
+Set each account name once in git config and sign in to both accounts with
+`gh auth login`:
+
+```sh
+git config --global github.user <main-account>
+git config -f ~/.config/git/personal.gitconfig github.user <second-account>
+```
+
+Explicit `GH_TOKEN` or `GITHUB_TOKEN` values pass straight through. Auth
+management commands (`login`, `logout`, `switch`, `refresh`, `setup-git`,
+`git-credential`), `gh auth token -u` or `--user`, and meta commands such as
+`--version`, `help` and `completion` also pass through untouched. Plain
+`gh auth token` and `gh auth status` use the wrapper-selected account.

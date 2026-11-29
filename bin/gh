@@ -1,0 +1,104 @@
+#!/bin/bash
+# gh: select the GitHub account per repo or directory before invoking the real gh binary.
+# Resolution order: explicit GH_TOKEN / GITHUB_TOKEN, auth management commands
+# (login|logout|switch|refresh|setup-git|git-credential, or auth token with -u/--user), and
+# meta commands (help, version, completion, __complete) pass straight through. Otherwise check
+# repo --local github.user, then ~/.config/git/personal.gitconfig inside $DOTFILES_PERSONAL_DIR,
+# then inherited git config (--includes). Falls back to gh's active account; gh auth status and
+# plain gh auth token use the selected account.
+set -euo pipefail
+
+depth=${DOTFILES_GH_WRAPPER_DEPTH:-0}
+case $depth in ''|*[!0-9]*) depth=0 ;; esac
+if [[ ${DOTFILES_GH_WRAPPER_PID:-} == "$$" ]] || (( depth >= 5 )); then
+  echo "gh: command not found" >&2
+  exit 127
+fi
+
+self=${BASH_SOURCE[0]:-$0}
+if [[ ! -e $self ]]; then
+  echo "gh: command not found" >&2
+  exit 127
+fi
+
+real_gh=""
+IFS=':' read -ra dirs <<<"${PATH:-}"
+for d in ${dirs[@]+"${dirs[@]}"}; do
+  [[ -n $d ]] || d=.
+  cand="$d/gh"
+  [[ -f $cand && -x $cand ]] || continue
+  if [[ $cand -ef $self ]]; then
+    continue
+  fi
+  real_gh=$cand
+  break
+done
+
+if [[ -z $real_gh ]]; then
+  echo "gh: command not found" >&2
+  exit 127
+fi
+
+if [[ -z ${GH_TOKEN:-} && -z ${GITHUB_TOKEN:-} ]]; then
+  skip_wrap=0
+  case ${1:-} in
+    ""|-h|--help|-v|--version|help|version|completion|__complete|__completeNoDesc)
+      skip_wrap=1
+      ;;
+    auth)
+      case ${2:-} in
+        login|logout|switch|refresh|setup-git|git-credential)
+          skip_wrap=1
+          ;;
+        token)
+          if (( $# >= 3 )); then
+            for arg in "${@:3}"; do
+              case $arg in
+                --) break ;;
+                -u|--user|-u*|--user=*) skip_wrap=1; break ;;
+              esac
+            done
+          fi
+          ;;
+      esac
+      ;;
+  esac
+
+  if (( ! skip_wrap )); then
+    user=""
+    if command -v git >/dev/null 2>&1; then
+      if git rev-parse --git-dir >/dev/null 2>&1; then
+        user=$(git config --local --get github.user 2>/dev/null || true)
+      fi
+      if [[ -z $user ]]; then
+        dir=${DOTFILES_PERSONAL_DIR:-}
+        config=$HOME/.config/dotfiles/config
+        if [[ -z $dir && -r $config ]]; then
+          # shellcheck disable=SC1090 # runtime-generated config file from install.sh
+          dir=$(DOTFILES_PERSONAL_DIR=; source "$config" 2>/dev/null || true; printf '%s\n' "$DOTFILES_PERSONAL_DIR")
+        fi
+        if [[ -n $dir && -d $dir ]]; then
+          pwd_real=$(pwd -P 2>/dev/null || true)
+          dir_real=$(CDPATH='' cd -P -- "$dir" 2>/dev/null && pwd -P 2>/dev/null || true)
+          if [[ -n $pwd_real && -n $dir_real ]] && [[ $pwd_real == "$dir_real" || $pwd_real == "$dir_real/"* ]]; then
+            user=$(git config -f "$HOME/.config/git/personal.gitconfig" --get github.user 2>/dev/null || true)
+          fi
+        fi
+      fi
+      if [[ -z $user ]]; then
+        user=$(git config --includes --get github.user 2>/dev/null || true)
+      fi
+    fi
+
+    if [[ -n $user ]]; then
+      set +x
+      token=$(DOTFILES_GH_WRAPPER_DEPTH=$((depth + 1)) "$real_gh" auth token -h github.com -u "$user" 2>/dev/null || true)
+      if [[ -n $token ]]; then
+        GH_TOKEN=$token DOTFILES_GH_WRAPPER_PID=$$ DOTFILES_GH_WRAPPER_DEPTH=$((depth + 1)) exec "$real_gh" "$@"
+      fi
+      echo "gh: no login for $user, using the active account (gh auth login)" >&2
+    fi
+  fi
+fi
+
+DOTFILES_GH_WRAPPER_PID=$$ DOTFILES_GH_WRAPPER_DEPTH=$((depth + 1)) exec "$real_gh" "$@"

@@ -10,7 +10,7 @@ Install status tags:
 - `MAS`: Mac App Store app (`mas install <id>` after signing into the App Store app).
 - `Manual`: direct vendor download with no Homebrew Cask or Mac App Store package.
 
-## Actively used apps (36)
+## Actively used apps (37)
 
 | App | Bundle ID | Status | Install command or source | Setup notes |
 |---|---|---|---|---|
@@ -35,6 +35,7 @@ Install status tags:
 | **JayJay** | `dev.hewig.jayjay` | `Brewfile` | `cask "hewigovens/tap/jayjay"` (`https://github.com/hewigovens/jayjay/releases`) | Requires `jj` formula, installs `jayjay` CLI. |
 | **Kaleidoscope** | `app.kaleidoscope.v4` | `Brewfile` | `cask "kaleidoscope"` (`https://kaleidoscope.app/`) | Paid license, install `ksdiff` CLI integration to `/usr/local/bin/ksdiff`. |
 | **Mole** | `com.tw93.MoleApp` | `Brew cask` | `brew install --cask mole-app` (`https://mole.fit/`) | Grant Full Disk Access if deep cleaning is used. |
+| **OpenInTerminal** | `wang.jianing.app.OpenInTerminal` | `Brewfile` | `cask "openinterminal"` (`https://github.com/Ji4n1ng/OpenInTerminal`) | Configured by `install.sh` and `dotfiles-update` to place Zed on the top level of Finder's context menu. Click Allow if Ghostty prompts for App Group access, and toggle on under System Settings, General, Login Items and Extensions (Finder or File Providers). |
 | **OrbStack** | `dev.kdrag0n.MacVirt` | `Brewfile` | `cask "orbstack"` (`https://orbstack.dev/`) | Launch once to start daemon and link `/usr/local/bin/{docker,orb,orbctl,kubectl}` for `infra up`. |
 | **Pages Creator Studio** | `com.apple.Pages` | `MAS` | `mas install 361309726` (`https://apps.apple.com/app/id361309726`) | Requires Apple Account in App Store. |
 | **Pixelmator Pro** | `com.pixelmatorteam.pixelmator.x` | `MAS` | `mas install 1289583905` (`https://apps.apple.com/app/id1289583905`) | Paid legacy App Store purchase under Apple Account. |

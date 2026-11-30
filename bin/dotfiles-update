@@ -72,6 +72,16 @@ else
   skip "Homebrew: brew not installed"
 fi
 
+oit_app=${DOTFILES_OPENINTERMINAL_APP-/Applications/OpenInTerminal.app}
+if [[ ${DOTFILES_OS:-$OSTYPE} == darwin* && -n $oit_app && -d $oit_app ]]; then
+  section "OpenInTerminal"
+  if (( dry )); then
+    "$repo/scripts/configure-openinterminal.sh" --dry-run
+  else
+    run "$repo/scripts/configure-openinterminal.sh"
+  fi
+fi
+
 section "agy"
 if have agy; then run agy update; else skip "agy: not installed"; fi
 

@@ -465,6 +465,15 @@ else
 fi
 command -v difft >/dev/null && run git config --global alias.dft '-c diff.external=difft diff'
 
+OIT_APP=${DOTFILES_OPENINTERMINAL_APP-/Applications/OpenInTerminal.app}
+if [[ $OS == darwin* && -n $OIT_APP && -d $OIT_APP ]]; then
+  echo "== OpenInTerminal (Finder context menu)"
+  if (( DRY )); then "$REPO/scripts/configure-openinterminal.sh" --dry-run
+  else "$REPO/scripts/configure-openinterminal.sh" ||
+    echo "OpenInTerminal setup failed: run ./scripts/configure-openinterminal.sh to retry" >&2
+  fi
+fi
+
 if (( SHOTTR )); then
   echo "== screenshot shortcuts (turn off the macOS ones so Shottr can take them)"
   # AppleSymbolicHotKeys IDs: 28 ⇧⌘3, 29 ⌃⇧⌘3, 30 ⇧⌘4, 31 ⌃⇧⌘4, 184 ⇧⌘5.

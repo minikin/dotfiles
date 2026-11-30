@@ -965,3 +965,119 @@ STUB
   [ "${#gh_backups[@]}" -eq 1 ]
   [ -f "${gh_backups[0]}" ]
 }
+
+# fake_openinterminal_tools: stub open, defaults, pluginkit and lsregister so tests never touch the
+# real LaunchServices, cfprefsd or FinderSync databases.
+fake_openinterminal_tools() {
+  local app="$BATS_TEST_TMPDIR/OpenInTerminal.app"
+  mkdir -p "$app/Contents/PlugIns/OpenInTerminalFinderExtension.appex" "$BATS_TEST_TMPDIR/bin"
+  cat > "$BATS_TEST_TMPDIR/bin/open" <<EOF
+#!/bin/sh
+echo "open \$*" >> "$BATS_TEST_TMPDIR/oit-calls"
+[ "\${STUB_OPEN_NO_CONTAINER:-0}" = "1" ] && exit 1
+mkdir -p "\$HOME/Library/Group Containers/group.wang.jianing.app.OpenInTerminal" \
+         "\$HOME/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension"
+printf 'on openApp(argv)\nend openApp\n' > "\$HOME/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension/generalScript.scpt"
+EOF
+  cat > "$BATS_TEST_TMPDIR/bin/defaults" <<EOF
+#!/bin/sh
+echo "defaults \$*" >> "$BATS_TEST_TMPDIR/oit-calls"
+if [ -n "\${STUB_DEFAULTS_FAIL_KEY:-}" ]; then
+  case " \$* " in
+    *" \$STUB_DEFAULTS_FAIL_KEY "*) exit 1 ;;
+  esac
+fi
+exit "\${STUB_DEFAULTS_EXIT:-0}"
+EOF
+  cat > "$BATS_TEST_TMPDIR/bin/pluginkit" <<EOF
+#!/bin/sh
+echo "pluginkit \$*" >> "$BATS_TEST_TMPDIR/oit-calls"
+if [ "\$1" = "-m" ] && [ "\${STUB_PLUGINKIT_ENABLED:-1}" = "1" ]; then
+  echo "+    wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension(2.3.9)"
+fi
+EOF
+  cat > "$BATS_TEST_TMPDIR/bin/lsregister" <<EOF
+#!/bin/sh
+echo "lsregister \$*" >> "$BATS_TEST_TMPDIR/oit-calls"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/"{open,defaults,pluginkit,lsregister}
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+  export DOTFILES_OPENINTERMINAL_APP="$app"
+  export DOTFILES_LSREGISTER="$BATS_TEST_TMPDIR/bin/lsregister"
+  export DOTFILES_OIT_POLL_SLEEP=0
+}
+
+@test "install: configures OpenInTerminal on macOS idempotently with FirstSetup last and pluginkit" {
+  fake_openinterminal_tools
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"== OpenInTerminal (Finder context menu)"* ]] || false
+  [[ $output == *"ok   OpenInTerminal configured (Zed on top-level Finder menu, extension enabled)"* ]] || false
+
+  grep -qx "lsregister -f $DOTFILES_OPENINTERMINAL_APP" "$BATS_TEST_TMPDIR/oit-calls"
+  grep -qx "open -g -j -a $DOTFILES_OPENINTERMINAL_APP" "$BATS_TEST_TMPDIR/oit-calls"
+  for key_check in \
+    "DefaultTerminal -string Ghostty" \
+    "DefaultEditor -string Zed" \
+    "HideContextMenuItems -bool false" \
+    "ContextMenuUseSubmenu -bool false" \
+    "CustomMenuApplyToContext -bool true" \
+    "CustomMenuIconOption -string original" \
+    "PathEscapeOption -bool true" \
+    "CustomMenuOptions -data 5b7b226e616d65223a225a6564222c2262756e646c654964223a22222c2274797065223a22656469746f72227d5d" \
+    "FirstSetup -bool true"; do
+    grep -qx "defaults -container group.wang.jianing.app.OpenInTerminal write group.wang.jianing.app.OpenInTerminal $key_check" "$BATS_TEST_TMPDIR/oit-calls" ||
+      { echo "missing defaults write: $key_check"; return 1; }
+  done
+  local last_default
+  last_default=$(grep '^defaults ' "$BATS_TEST_TMPDIR/oit-calls" | tail -1)
+  [ "$last_default" = "defaults -container group.wang.jianing.app.OpenInTerminal write group.wang.jianing.app.OpenInTerminal FirstSetup -bool true" ]
+  grep -qx "pluginkit -a $DOTFILES_OPENINTERMINAL_APP/Contents/PlugIns/OpenInTerminalFinderExtension.appex" "$BATS_TEST_TMPDIR/oit-calls"
+  grep -qx "pluginkit -e use -i wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension" "$BATS_TEST_TMPDIR/oit-calls"
+
+  # Second run sees the provisioned container and generalScript.scpt, skips open, and creates no backups.
+  : > "$BATS_TEST_TMPDIR/oit-calls"
+  local before_backups
+  before_backups=$(count_backups)
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ "$(count_backups)" -eq "$before_backups" ]
+  ! grep -q '^open ' "$BATS_TEST_TMPDIR/oit-calls" || false
+  grep -qx "lsregister -f $DOTFILES_OPENINTERMINAL_APP" "$BATS_TEST_TMPDIR/oit-calls"
+  grep -qx "pluginkit -e use -i wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension" "$BATS_TEST_TMPDIR/oit-calls"
+}
+
+@test "install: OpenInTerminal warns and continues on missing container, partial write failure and TCC block" {
+  fake_openinterminal_tools
+  STUB_OPEN_NO_CONTAINER=1 STUB_DEFAULTS_EXIT=1 STUB_PLUGINKIT_ENABLED=0 DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  grep -qx "open -g -j -a $DOTFILES_OPENINTERMINAL_APP" "$BATS_TEST_TMPDIR/oit-calls"
+  [[ $output == *"skip OpenInTerminal defaults: launch $DOTFILES_OPENINTERMINAL_APP once to initialize group.wang.jianing.app.OpenInTerminal, then re-run"* ]] || false
+  [[ $output == *"note OpenInTerminal Finder extension is off:"* ]] || false
+  grep -qx "pluginkit -e use -i wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension" "$BATS_TEST_TMPDIR/oit-calls"
+
+  : > "$BATS_TEST_TMPDIR/oit-calls"
+  mkdir -p "$HOME/Library/Group Containers/group.wang.jianing.app.OpenInTerminal" \
+           "$HOME/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension"
+  : > "$HOME/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension/generalScript.scpt"
+  STUB_DEFAULTS_FAIL_KEY=CustomMenuOptions STUB_PLUGINKIT_ENABLED=1 DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  grep -q 'DefaultEditor -string Zed' "$BATS_TEST_TMPDIR/oit-calls"
+  ! grep -q 'FirstSetup -bool true' "$BATS_TEST_TMPDIR/oit-calls" || false
+  [[ $output == *"skip OpenInTerminal defaults: macOS blocked non-interactive access to group.wang.jianing.app.OpenInTerminal"* ]] || false
+  [[ $output != *"note OpenInTerminal Finder extension is off:"* ]] || false
+}
+
+@test "install: OpenInTerminal respects --dry-run and skips on Linux" {
+  fake_openinterminal_tools
+  DOTFILES_OS=darwin24 run_install --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *"+ configure OpenInTerminal (group.wang.jianing.app.OpenInTerminal, wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension)"* ]] || false
+  [ ! -e "$BATS_TEST_TMPDIR/oit-calls" ]
+  [ ! -e "$HOME/Library/Application Scripts" ]
+
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  [[ $output != *"OpenInTerminal"* ]] || false
+  [ ! -e "$BATS_TEST_TMPDIR/oit-calls" ]
+}

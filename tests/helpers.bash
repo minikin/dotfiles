@@ -34,6 +34,11 @@ fake_home() {
   # install.sh --brew and dotfiles-update look for Homebrew's rustup here. Empty keeps the real one
   # on this machine out of a test.
   export DOTFILES_RUSTUP_DIRS=""
+  # install.sh, dotfiles-update and configure-openinterminal.sh read these. Empty disables host
+  # OpenInTerminal setup in tests.
+  export DOTFILES_OPENINTERMINAL_APP=""
+  export DOTFILES_LSREGISTER=""
+  export DOTFILES_OIT_POLL_SLEEP=0
   # The agy guard and agent-preflight react to these. A test that needs one sets a fake value.
   unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY CODEX_API_KEY CODEX_HOME
   # The jw pre-push hook and Claude hooks react to these when run under an agent. A test must not inherit them.

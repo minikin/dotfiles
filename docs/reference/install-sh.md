@@ -39,6 +39,9 @@ without changing anything.
 | `DOTFILES_PERSONAL_KEY`   | Signing key for repos inside `DOTFILES_PERSONAL_DIR`. | The main key applies there too.   |
 | `DOTFILES_OS` | Operating system the script acts for, compared against `darwin*`. The tests set it to run the Linux path on a Mac. | `$OSTYPE` |
 | `DOTFILES_ACTIVATE_SETTINGS` | Program `--shottr` runs with `-u` to apply the shortcut change. The tests point it at a fake. | `/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings` |
+| `DOTFILES_OPENINTERMINAL_APP` | Path to `OpenInTerminal.app`. Empty skips the OpenInTerminal step, which `fake_home` sets in tests. | `/Applications/OpenInTerminal.app` |
+| `DOTFILES_LSREGISTER` | Path to macOS `lsregister` used by `scripts/configure-openinterminal.sh`. Empty in tests skips LaunchServices registration. | `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister` |
+| `DOTFILES_OIT_POLL_SLEEP` | Seconds `scripts/configure-openinterminal.sh` waits between container checks after launching `OpenInTerminal.app`. Tests set `0`. | `0.5` |
 
 `DOTFILES_NAME` is the switch. With it set, all six values come from the
 environment and a missing one is an empty answer. An empty `DOTFILES_EMAIL`
@@ -70,9 +73,10 @@ The script prints a `==` header before each step.
 | 8    | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
 | 9    | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, with a second identity, `DOTFILES_PERSONAL_DIR`. |
 | 10   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
-| 11   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
-| 12   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
-| 13   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
+| 11   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
+| 12   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
+| 13   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
+| 14   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
 
 ## Linked files
 
@@ -416,6 +420,40 @@ line to stderr and goes on.
 If `difft` is on `PATH`, it sets the global alias
 `dft = -c diff.external=difft diff` every run.
 
+### OpenInTerminal
+
+Runs on macOS when `DOTFILES_OPENINTERMINAL_APP` (`/Applications/OpenInTerminal.app`
+by default) exists. It invokes `scripts/configure-openinterminal.sh`, which:
+
+1. Registers the app with `lsregister -f` on every run.
+2. Launches the app hidden (`open -g -j -a`) only when
+   `~/Library/Group Containers/group.wang.jianing.app.OpenInTerminal` or
+   `~/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension/generalScript.scpt`
+   is missing, waiting up to 5 seconds so `OpenInTerminal.app` finishes
+   `firstSetup()` and writes its `.scpt` helpers before defaults are written.
+3. Writes the 9 `group.wang.jianing.app.OpenInTerminal` preferences listed
+   below in order via `defaults -container group.wang.jianing.app.OpenInTerminal`,
+   with `FirstSetup = true` last so an interrupted write never marks setup
+   complete. If any write fails (for example when macOS TCC blocks container
+   writes from a non-interactive shell), it prints a
+   `skip OpenInTerminal defaults:` message and continues.
+4. Registers the `FinderSync` extension and requests enabling it with
+   `pluginkit -a` and `pluginkit -e use -i wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension`
+   on every run, reminding you to turn it on under System Settings, General,
+   Login Items and Extensions (Finder or File Providers) if it stays off.
+
+| Key | Value |
+| --- | --- |
+| `DefaultTerminal` | `Ghostty` |
+| `DefaultEditor` | `Zed` |
+| `HideContextMenuItems` | `false` |
+| `ContextMenuUseSubmenu` | `false` |
+| `CustomMenuApplyToContext` | `true` |
+| `CustomMenuIconOption` | `original` |
+| `PathEscapeOption` | `true` |
+| `CustomMenuOptions` | `[{"name":"Zed","bundleId":"","type":"editor"}]` (UTF-8 data) |
+| `FirstSetup` | `true` |
+
 ### Screenshot shortcuts
 
 Runs only with `--shottr`. macOS has no setting for a default screenshot app,
@@ -493,6 +531,7 @@ runs only when `ghostty` is on `PATH` or
 | Second git config    | Only when the `includeIf` key is not set.                              |
 | Git identity         | Only when git has no `user.email`.                                     |
 | `git dft` alias      | Set again each run to the same value.                                  |
+| OpenInTerminal       | `open` runs only while the group container or `generalScript.scpt` is absent, while `lsregister -f`, `defaults -container` writes and `pluginkit` registration run idempotently on every macOS run. |
 | Screenshot shortcuts | Written again each `--shottr` run with the same value.                 |
 
 `tests/install.bats` checks that a second run makes no new backups and leaves

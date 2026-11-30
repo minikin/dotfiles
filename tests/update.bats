@@ -232,3 +232,35 @@ EOF
   update --bogus
   [ "$status" -eq 2 ]
 }
+
+@test "update: configures OpenInTerminal on macOS after Homebrew and honors --dry-run" {
+  local app="$BATS_TEST_TMPDIR/OpenInTerminal.app"
+  mkdir -p "$app/Contents/PlugIns/OpenInTerminalFinderExtension.appex"
+  stub open <<'EOF'
+echo "open $*" >>"$STUB_LOG"
+mkdir -p "$HOME/Library/Group Containers/group.wang.jianing.app.OpenInTerminal" \
+         "$HOME/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension"
+printf 'on openApp(argv)\nend openApp\n' > "$HOME/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension/generalScript.scpt"
+EOF
+  stub defaults <<'EOF'
+echo "defaults $*" >>"$STUB_LOG"
+EOF
+  stub pluginkit <<'EOF'
+echo "pluginkit $*" >>"$STUB_LOG"
+[[ $1 == -m ]] && echo "+    wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension(2.3.9)"
+exit 0
+EOF
+
+  DOTFILES_OS=darwin24 DOTFILES_OPENINTERMINAL_APP="$app" update --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *"== OpenInTerminal"* ]] || false
+  [[ $output == *"+ configure OpenInTerminal (group.wang.jianing.app.OpenInTerminal,"* ]] || false
+  ! grep -qE '^(open|defaults|pluginkit) ' "$STUB_LOG" || false
+
+  DOTFILES_OS=darwin24 DOTFILES_OPENINTERMINAL_APP="$app" update
+  [ "$status" -eq 0 ]
+  [[ $output == *"== OpenInTerminal"* ]] || false
+  [[ $output == *"ok   OpenInTerminal configured (Zed on top-level Finder menu, extension enabled)"* ]] || false
+  grep -qx "defaults -container group.wang.jianing.app.OpenInTerminal write group.wang.jianing.app.OpenInTerminal DefaultEditor -string Zed" "$STUB_LOG" || false
+  grep -qx "pluginkit -e use -i wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension" "$STUB_LOG" || false
+}

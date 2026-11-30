@@ -74,6 +74,7 @@ cask "tinycast"
 tap "xykong/tap"
 cask "xykong/tap/flux-markdown", trusted: true
 cask "zed"
+cask "openinterminal"
 cask "proxyman"
 cask "datagrip"
 cask "spokenly"

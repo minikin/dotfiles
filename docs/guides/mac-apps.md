@@ -85,3 +85,4 @@ This application has no Homebrew Cask or Mac App Store package and must be downl
 4. **Ghostty**: Grant Accessibility permission under System Settings, Privacy and Security so the global `` Cmd+` `` quick terminal works.
 5. **Tailscale**: Install with `brew install --cask tailscale-app`, sign into your tailnet, approve the System/Network Extension prompt, and enable `/usr/local/bin/tailscale` CLI integration in Tailscale settings.
 6. **OrbStack**: Launch once to start the VM daemon and link `/usr/local/bin/{docker,orb,orbctl,kubectl}` for `infra up`.
+7. **OpenInTerminal**: `./install.sh` and `dotfiles-update` configure OpenInTerminal to place Zed on the top level of Finder's right-click menu. Run `./scripts/configure-openinterminal.sh` from Ghostty if macOS asks for App Group permission and click **Allow**, then enable **OpenInTerminal** under System Settings, General, Login Items and Extensions (Finder or File Providers).

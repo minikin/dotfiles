@@ -1,8 +1,13 @@
 [
   {
-    "key": "ctrl+alt+shift+h",
+    "key": "ctrl+shift+h",
     "command": "composer.cycleHost",
-    "when": "!terminalFocus"
+    "when": "!terminalFocus && isMac"
+  },
+  {
+    "key": "ctrl+alt+h",
+    "command": "composer.cycleHost",
+    "when": "!terminalFocus && !isMac"
   },
   {
     "key": "mod+.",
@@ -10,9 +15,14 @@
     "when": "!terminalFocus"
   },
   {
-    "key": "mod+alt+shift+b",
+    "key": "ctrl+shift+b",
     "command": "rightPanel.toggleMaximized",
-    "when": "!terminalFocus"
+    "when": "!terminalFocus && isMac"
+  },
+  {
+    "key": "ctrl+alt+shift+b",
+    "command": "rightPanel.toggleMaximized",
+    "when": "!terminalFocus && !isMac"
   },
   {
     "key": "mod+alt+arrowup",
@@ -25,13 +35,23 @@
     "when": "!terminalFocus"
   },
   {
-    "key": "mod+alt+shift+r",
+    "key": "ctrl+shift+r",
     "command": "script.check.run",
-    "when": "!terminalFocus"
+    "when": "!terminalFocus && isMac"
+  },
+  {
+    "key": "ctrl+alt+r",
+    "command": "script.check.run",
+    "when": "!terminalFocus && !isMac"
   },
   {
     "key": "mod+alt+r",
     "command": "thread.regenerateTitle",
-    "when": "!terminalFocus"
+    "when": "!terminalFocus && isMac"
+  },
+  {
+    "key": "ctrl+alt+g",
+    "command": "thread.regenerateTitle",
+    "when": "!terminalFocus && !isMac"
   }
 ]

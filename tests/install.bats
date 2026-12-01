@@ -1110,7 +1110,7 @@ EOF
   # macOS merges server/client fragments without setting defaultTheme when DOTFILES_T3_THEME is unset, and creates missing keybindings.json.
   jq -e '(.defaultTheme // "") == "" and .fastWorktreeCheckout == true and .idleCompaction == "onReturn" and .removeAgentCreditsOnMerge == true' "$HOME/.t3/userdata/settings.json" >/dev/null
   jq -e '.chatWidth == "wide" and .persistComposerContextStrip == true and .speechTranslateToEnglish == true and (.speechCustomWords | length == 14)' "$HOME/.t3/userdata/client-settings.json" >/dev/null
-  jq -e 'length == 7' "$HOME/.t3/userdata/keybindings.json" >/dev/null
+  jq -e 'length == 11' "$HOME/.t3/userdata/keybindings.json" >/dev/null
 
   # Stamping local environment-id replaces the placeholder across all 3 files once, then idempotent.
   printf '11111111-2222-3333-4444-555555555555\n' > "$HOME/.t3/userdata/environment-id"
@@ -1184,8 +1184,9 @@ EOF
 
 @test "install: T3 themes have no nested :has(), preserve 0600 modes, replace dirs, handle backup collisions, and ignore bad environment-id" {
   python3 - "$DOTFILES/t3/themes" <<'PY'
-import glob, json, os, sys
+import glob, json, os, re, sys
 themes_dir = sys.argv[1]
+
 def lum(h):
     h = h.lstrip("#")
     rgb = [int(h[i:i+2], 16) / 255.0 for i in (0, 2, 4)]
@@ -1194,6 +1195,13 @@ def lum(h):
 def cr(a, b):
     l1, l2 = sorted([lum(a), lum(b)], reverse=True)
     return (l1 + 0.05) / (l2 + 0.05)
+
+def mix(fg, bg, weight):
+    channels = (
+        round(weight * int(fg[i:i+2], 16) + (1 - weight) * int(bg[i:i+2], 16))
+        for i in (1, 3, 5)
+    )
+    return "#" + "".join(f"{channel:02X}" for channel in channels)
 
 expected_hosts = {
     "env-local-primary.json": ["#79C0F1", "#D4A3DF", "#DDAE6C"],
@@ -1242,17 +1250,46 @@ for p in paths:
     min_code_cr = 16.0 if os.path.basename(p).startswith("env-") else 11.5
     assert cr(c["codeForeground"], c["codeBackground"]) >= min_code_cr, p
     assert "00000000-0000-0000-0000-000000000000:" in css
-    assert css.count("inset 0 -1px 0 0") == 3
+    assert "inset 0 -3px 0 color-mix(in srgb, var(--host-color)" in css
+    assert "inset 3px 0 0 var(--selected-host-color)" in css
+    assert 'input[aria-hidden="true"][value="env:00000000-0000-0000-0000-000000000000"]' in css
+    assert 'input[aria-hidden="true"][value="action:auto"]' in css
     host_colors = [
         line.split(":", 1)[1].strip().rstrip(";")
         for line in css.splitlines()
         if line.strip().startswith("--host-color:")
     ]
-    assert host_colors == expected_hosts[os.path.basename(p)], (p, host_colors)
+    local, other_mac, remote = expected_hosts[os.path.basename(p)]
+    assert host_colors == [local, other_mac, remote, remote, local, other_mac, remote, "var(--muted-foreground)"], (p, host_colors)
+    trigger = '[data-composer-shortcut~="composer.host"]'
+    assert f'.dark [data-thread-details-card] {trigger} [data-composer-label-motion]' in css
+    mix_weight = r"color-mix\(in srgb, var\(--host-color\) (\d+)%, var\(--background\)\)"
+    picker = re.search(rf"\.dark {re.escape(trigger)} \{{([^}}]+)\}}", css)[1]
+    hover = re.search(rf"\.dark {re.escape(trigger)}:hover \{{([^}}]+)\}}", css)[1]
+    resting_weight = int(re.search(rf"background-color: {mix_weight}", picker)[1]) / 100
+    hover_weight = int(re.search(rf"background-color: {mix_weight}", hover)[1]) / 100
+    border_weight = int(re.search(rf"border: 1px solid {mix_weight}", picker)[1]) / 100
+    header_weight = int(re.search(r"inset 0 -3px 0 color-mix\(in srgb, var\(--host-color\) (\d+)%, transparent\)", css)[1]) / 100
+    row_weights = re.findall(r"background-color: color-mix\(in srgb, var\(--selected-host-color\) (\d+)%, var\(--sidebar\)\)", css)
+    assert len(row_weights) == 3 and len(set(row_weights)) == 1
+    row_weight = int(row_weights[0]) / 100
+    for host in (*expected_hosts[os.path.basename(p)], c["textMuted"]):
+        border = mix(host, c["canvas"], border_weight)
+        assert cr(mix(host, c["canvas"], header_weight), c["canvas"]) >= 3.0
+        assert cr(c["text"], mix(host, c["sidebar"], row_weight)) >= 7.0
+        for tint in (resting_weight, hover_weight):
+            surface = mix(host, c["canvas"], tint)
+            assert cr(c["text"], surface) >= 7.0
+            assert cr(border, surface) >= 3.0
     assert "[data-thread-details-card] [data-composer-context-control]" in css
+    assert '[data-composer-context-control]:not([data-composer-shortcut~="composer.host"]) svg:is(.lucide-cloud, .lucide-server)' in css
+    assert '.dark [data-thread-item^="00000000-0000-0000-0000-000000000000:"] div[role="button"][aria-current="page"]' in css
+    assert '.dark [data-thread-item]:not([data-thread-item^="00000000-0000-0000-0000-000000000000:"]) div[role="button"][aria-current="page"]' in css
     assert ":is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock" in css
     assert '[data-timeline-row-kind="work"]' in css
     assert ".chat-markdown table" in css
+    assert "max-width: 72ch;" in css
+    assert ':is(ul, ol, blockquote, div[role="note"]):not(:has(.chat-markdown-codeblock, .chat-markdown-table-container))' in css
     assert "--app-scrollbar-thumb: #737373;" in css
     assert "--app-scrollbar-thumb-hover: #8F8F8F;" in css
     for bad in ("\\", "url(", "image-set(", "src("):
@@ -1262,9 +1299,14 @@ t3_dir = os.path.dirname(themes_dir)
 sfrag = json.load(open(os.path.join(t3_dir, "settings.fragment.json")))
 assert isinstance(sfrag, dict) and sfrag["fastWorktreeCheckout"] is True
 assert sfrag["idleCompaction"] == "onReturn" and "defaultTheme" not in sfrag
+assert sfrag["continueThreadsAfterServerUpdate"] is True
+assert sfrag["sidebarAutoSettleOnMerge"] is True and sfrag["sidebarAutoSettleAfterDays"] == 7
+assert len(sfrag["favorites"]) == 5
 
 cfrag = json.load(open(os.path.join(t3_dir, "client-settings.fragment.json")))
 assert isinstance(cfrag, dict) and cfrag["chatWidth"] == "wide"
+assert cfrag["diffLayout"] == "split" and cfrag["diffFilesCollapsed"] is False
+assert cfrag["timestampFormat"] == "24-hour" and "favorites" not in cfrag
 words = cfrag["speechCustomWords"]
 assert 1 <= len(words) <= 100
 seen = set()
@@ -1276,10 +1318,45 @@ for entry in words:
         seen.add(norm)
 
 kfrag = json.load(open(os.path.join(t3_dir, "keybindings.fragment.json")))
-assert isinstance(kfrag, list) and 1 <= len(kfrag) <= 256
+assert isinstance(kfrag, list) and len(kfrag) == 11
 for item in kfrag:
     assert isinstance(item["key"], str) and item["key"]
+    assert set(item["key"].lower().split("+")[:-1]) != {"alt", "shift"}, item
     assert isinstance(item["command"], str) and item["command"]
+    assert isinstance(item["when"], str) and item["when"].startswith("!terminalFocus")
+
+def norm_chord(raw, is_mac):
+    mod = "cmd" if is_mac else "ctrl"
+    parts = [mod if p in ("mod", "cmdorctrl") else p for p in raw.lower().split("+")]
+    return (*sorted(parts[:-1]), parts[-1])
+
+builtin_specs = [
+    *(f"mod+shift+{k}" for k in "bcdefghjklmnopstx"),
+    *(f"mod+alt+{k}" for k in "abn"),
+    "mod+alt+enter",
+    "mod+alt+shift+a",
+    "mod+enter",
+    "ctrl+alt+[",
+    "ctrl+alt+]",
+    *(f"mod+{k}" for k in "bjktw123456789"),
+    "cmdorctrl+r",
+    "cmdorctrl+w",
+    "cmdorctrl+,",
+    "shift+cmdorctrl+r",
+    "shift+cmdorctrl+v",
+]
+for is_mac in (True, False):
+    active = [
+        item for item in kfrag
+        if "isMac" not in item["when"] or ("!isMac" not in item["when"]) == is_mac
+    ]
+    assert len(active) == 7 and len({item["command"] for item in active}) == 7
+    active_chords = {norm_chord(item["key"], is_mac) for item in active}
+    assert len(active_chords) == 7
+    reserved = {norm_chord(spec, is_mac) for spec in builtin_specs}
+    if not is_mac:
+        reserved.add(norm_chord("ctrl+alt+t", False))
+    assert active_chords.isdisjoint(reserved), (is_mac, active_chords & reserved)
 PY
 
   # Fresh install creates ~/.t3/userdata at mode 700.
@@ -1424,8 +1501,11 @@ sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
   local kfile="$udir/keybindings.json"
   mkdir -p "$udir"
 
+  cat > "$udir/settings.json" <<'EOF'
+{"favorites":[{"provider":"codex","model":"gpt-6.2-sol"},{"provider":"antigravity","model":"gemini-4-neon"},{"provider":"antigravity","model":"gemini-4-neon"}]}
+EOF
   cat > "$cfile" <<'EOF'
-{"voiceMicrophone":"Built-in","favorites":[{"provider":"codex","model":"gpt-6.2-sol"}],"speechCustomWords":[{"term":"t3","aliases":["old alias"]},{"term":"MyCustom","aliases":["my custom"]}]}
+{"voiceMicrophone":"Built-in","favorites":[{"provider":"codex","model":"gpt-6.2-sol"},{"provider":"antigravity","model":"gemini-4-neon"}],"speechCustomWords":[{"term":"t3","aliases":["old alias"]},{"term":"MyCustom","aliases":["my custom"]}]}
 EOF
   chmod 600 "$cfile"
 
@@ -1434,9 +1514,10 @@ EOF
   [ "$(file_mode "$cfile")" = "600" ]
   [ -f "$udir"/client-settings.json.bak-* ]
   [ "$(file_mode "$udir"/client-settings.json.bak-*)" = "600" ]
-  jq -e '.voiceMicrophone == "Built-in" and (.favorites | length == 1) and .chatWidth == "wide" and .fontFamilyCode != "" and (.speechCustomWords | length == 15)' "$cfile" >/dev/null
+  jq -e '.continueThreadsAfterServerUpdate == true and .sidebarAutoSettleOnMerge == true and .sidebarAutoSettleAfterDays == 7 and (.favorites | length == 6 and .[0].model == "claude-opus-5-5" and .[1].model == "gpt-6.2-sol" and .[5].model == "gemini-4-neon")' "$udir/settings.json" >/dev/null
+  jq -e '.voiceMicrophone == "Built-in" and .diffLayout == "split" and .diffFilesCollapsed == false and .timestampFormat == "24-hour" and (.favorites | length == 2 and .[0].model == "gpt-6.2-sol" and .[1].model == "gemini-4-neon") and .chatWidth == "wide" and .fontFamilyCode != "" and (.speechCustomWords | length == 15)' "$cfile" >/dev/null
   jq -e '(.speechCustomWords | map([.term] + .aliases) | flatten | map(ascii_downcase)) as $all | ($all | length) == ($all | unique | length)' "$cfile" >/dev/null
-  jq -e 'length == 7 and any(.[]; .command == "script.check.run" and .key == "mod+alt+shift+r")' "$kfile" >/dev/null
+  jq -e 'length == 11 and any(.[]; .command == "script.check.run" and .key == "ctrl+shift+r" and .when == "!terminalFocus && isMac") and any(.[]; .command == "script.check.run" and .key == "ctrl+alt+r" and .when == "!terminalFocus && !isMac") and any(.[]; .command == "composer.cycleHost" and .key == "ctrl+shift+h" and .when == "!terminalFocus && isMac") and any(.[]; .command == "rightPanel.toggleMaximized" and .key == "ctrl+shift+b" and .when == "!terminalFocus && isMac")' "$kfile" >/dev/null
 
   local before_backups
   before_backups=$(count_backups)
@@ -1445,15 +1526,31 @@ EOF
   [ "$(count_backups)" -eq "$before_backups" ]
   [[ $output == *"$cfile (unchanged)"* ]] || false
 
+  # Unmigrated server settings (favorites null or absent) migrate legacy client-only favorites, and an empty client-settings.json does not break settings.json.
+  printf '{"favorites":null}\n' > "$udir/settings.json"
+  cat > "$cfile" <<'EOF'
+{"favorites":[{"provider":"antigravity","model":"gemini-4-carbon"},{"provider":"antigravity","model":"gemini-4-neon"}]}
+EOF
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  jq -e '.favorites | length == 6 and .[0].model == "claude-opus-5-5" and .[5].model == "gemini-4-neon"' "$udir/settings.json" >/dev/null
+
+  : > "$cfile"
+  rm -f "$udir/settings.json"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  jq -e '.favorites | length == 5 and .[0].model == "claude-opus-5-5"' "$udir/settings.json" >/dev/null
+  jq -e '.chatWidth == "wide"' "$cfile" >/dev/null
+
   # An empty keybindings array is populated with the custom bindings.
   printf '[]\n' > "$kfile"
   DOTFILES_OS=darwin24 run_install
   [ "$status" -eq 0 ]
-  jq -e 'length == 7' "$kfile" >/dev/null
+  jq -e 'length == 11' "$kfile" >/dev/null
 
-  # Populated keybindings array keeps unrelated entries, updates matching command+when, preserves mode, and stays idempotent.
+  # Populated keybindings array keeps unrelated entries, replaces matching commands across when conditions, preserves mode, and stays idempotent.
   cat > "$kfile" <<'EOF'
-[{"key":"mod+b","command":"sidebar.toggle"},{"key":"ctrl+x","command":"thread.stop","when":"!terminalFocus"}]
+[{"key":"mod+b","command":"sidebar.toggle"},{"key":"ctrl+alt+shift+h","command":"composer.cycleHost","when":"!terminalFocus"},{"key":"ctrl+x","command":"thread.stop","when":"!terminalFocus"}]
 EOF
   rm -f "$kfile".bak-*
   chmod 600 "$kfile"
@@ -1463,7 +1560,7 @@ EOF
   [ "$(file_mode "$kfile")" = "600" ]
   [ -f "$udir"/keybindings.json.bak-* ]
   [ "$(file_mode "$udir"/keybindings.json.bak-*)" = "600" ]
-  jq -e 'length == 8 and (map(select(.command == "sidebar.toggle")) | length == 1) and (map(select(.command == "thread.stop")) | length == 1 and .[0].key == "mod+.")' "$kfile" >/dev/null
+  jq -e 'length == 12 and (map(select(.command == "sidebar.toggle")) | length == 1) and (map(select(.command == "composer.cycleHost")) | length == 2 and all(.[]; .key != "ctrl+alt+shift+h")) and (map(select(.command == "thread.stop")) | length == 1 and .[0].key == "mod+.")' "$kfile" >/dev/null
 
   before_backups=$(count_backups)
   DOTFILES_OS=darwin24 run_install

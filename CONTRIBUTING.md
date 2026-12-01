@@ -70,7 +70,7 @@ The tests are bats suites in `tests/`, one per area: `install.bats`,
 `jj.bats`, `sign.bats`, `drift.bats`, `statusline.bats`, `infra.bats`,
 `reload.bats`, `navi.bats`, `commits.bats`, `hooks.bats`, `where.bats`,
 `rules.bats`, `agy-guard.bats`, `preflight.bats`, `codex.bats`, `lint.bats`,
-`doctor.bats`, `update.bats`, `devvm.bats`, `t3-server-setup.bats` and `gh.bats`. Each test calls the helpers in
+`doctor.bats`, `update.bats`, `devvm.bats`, `t3-server-setup.bats`, `review-prs.bats` and `gh.bats`. Each test calls the helpers in
 `tests/helpers.bash`, and those helpers are what keep a test run away from
 your machine:
 

@@ -3,7 +3,9 @@
 .wiz/
 .codex/
 .mdkb/
-# install.sh backups
+# install.sh backups and Python bytecode
 *.bak-*
+__pycache__/
+*.py[cod]
 .codex/**
 .mdkb/**

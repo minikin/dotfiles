@@ -1,0 +1,16 @@
+{
+  "defaultAppearance": "dark",
+  "fastWorktreeCheckout": true,
+  "idleCompaction": "onReturn",
+  "linkedEnvironmentsEnabled": true,
+  "newWorktreesStartFromOrigin": true,
+  "removeAgentCreditsOnMerge": true,
+  "agentFeedback": {
+    "mode": "on-request"
+  },
+  "sourceControlWritingStyle": {
+    "mode": "repo_conventions",
+    "followChangeRequestTemplates": true,
+    "customInstructions": "Keep PR descriptions concise (about 100 words). Lead with outcome and why it matters. No verification tables, no implementation walkthroughs, and no Co-Authored-By or agent attribution trailers. Use plain prose with no em dashes, curly quotes, ellipsis characters, or semicolons. Follow Conventional Commit titles where required."
+  }
+}

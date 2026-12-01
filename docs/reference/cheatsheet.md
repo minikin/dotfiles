@@ -196,6 +196,7 @@ Go and Rust (`rustup`) come from the Brewfile, and each project's `go.mod` `tool
 | `devvm [ssh args...]` / `devvm start\|stop\|status\|login` | Sign into AWS SSO, start the EC2 dev VM if stopped, wait for SSM `Online` and connect. See [Dev VM on AWS](../guides/dev-vm.md) |
 | `t3-server-setup [--check] [--pair] [--protect]` | Set up or check Tailscale Serve and T3 Code server (`--port`, `--base-dir`, `--dry-run`, `--no-install`) |
 | `t3 theme set <id\|file>` / `clear` / `show` | Switch local T3 Code theme (`ink-meridian-primary`, `env-local-primary`, or file path). See [T3 Code](../guides/t3-code.md) |
+| T3 shortcuts: `Ctrl+Alt+Shift+H`, `Cmd+Option+Shift+R`, `Cmd+Shift+S`, `Cmd+.` | Cycle host, run project `check`, settle thread, stop turn in T3 Code. See [Keybindings](keybindings.md#t3-code) |
 
 ## Maintaining the dotfiles (from `$DOTFILES_DIR`)
 

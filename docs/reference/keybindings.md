@@ -68,6 +68,32 @@ runs, keys go to Claude Code, not zsh.
 `zsh-autosuggestions` shows a grey suggestion from history as you type. The
 `→` key (or `End`) accepts it.
 
+## T3 Code
+
+`install.sh` merges `t3/keybindings.fragment.json` into
+`~/.t3/userdata/keybindings.json`. On desktop hosts it creates the file if
+needed. T3 loads its built-in bindings alongside the custom entries.
+
+| Key | Command | When | Action |
+| --- | --- | --- | --- |
+| `Ctrl+Alt+Shift+H` | `composer.cycleHost` | `!terminalFocus` | Cycle through linked hosts in the composer. |
+| `Cmd+.` | `thread.stop` | `!terminalFocus` | Stop the running turn on the active thread. |
+| `Cmd+Alt+Shift+B` | `rightPanel.toggleMaximized` | `!terminalFocus` | Maximize or restore the right-hand panel. |
+| `Cmd+Alt+Up` | `composer.increaseEffort` | `!terminalFocus` | Increase reasoning effort in the composer. |
+| `Cmd+Alt+Down` | `composer.decreaseEffort` | `!terminalFocus` | Decrease reasoning effort in the composer. |
+| `Cmd+Option+Shift+R` | `script.check.run` | `!terminalFocus` | Run the active project's `check` toolbar script. |
+| `Cmd+Alt+R` | `thread.regenerateTitle` | `!terminalFocus` | Regenerate the current thread's title. |
+
+Companion built-in T3 Code bindings used alongside the custom set:
+
+| Key | Command | Action |
+| --- | --- | --- |
+| `Cmd+Shift+H` | `composer.host` | Open the composer host picker. |
+| `Cmd+Shift+S` | `thread.settle` | Settle the current thread. |
+| `Cmd+Alt+A` | `theme.select` | Switch theme in the app. |
+| `Cmd+Shift+D` | `composer.dictation` | Toggle voice dictation in the composer. |
+| `Cmd+Enter` | `composer.sendBackground` / `composer.sendAlternate` | Start draft thread in background or send alternate follow-up. |
+
 ## Inside tools
 
 | Tool    | Key  | Action                       |

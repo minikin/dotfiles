@@ -1,10 +1,10 @@
 # T3 Code
 
-`install.sh` installs six per-host dark themes into `~/.t3/userdata/themes/` and links Antigravity skill and plugin manifests into each T3 Code provider profile. On Linux, `t3-server-setup` bootstraps a headless T3 server behind Tailscale Serve and installs the same themes.
+`install.sh` installs six per-host dark themes into `~/.t3/userdata/themes/`, merges shared T3 server, client, and keybinding fragments under `~/.t3/userdata/`, and links Antigravity skill and plugin manifests into each T3 Code provider profile. On Linux, `t3-server-setup` bootstraps a headless T3 server behind Tailscale Serve and installs the same themes and server defaults.
 
 ## Theme families
 
-`t3/themes/` carries two dark families. Both keep sidebar rows free of background washes and distinguish linked machines through the row machine icon, a `2px` selected-row bar, the details-card machine icon, a `1px` bottom header hairline, and the composer outline:
+`t3/themes/` carries two dark families. Both keep sidebar rows free of background washes and highlight linked machines via the row machine icon, a `2px` selected-row bar, the details-card machine icon, a `1px` bottom header hairline, and the composer outline. Both also dim intermediate `work` timeline rows slightly until hovered or focused, enable `tabular-nums` in Markdown tables, outline inline code spans, and slim scrollbars to `6px`.
 
 | Family | Files | Palette and host cues |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ T3 Code opens theme files with `O_NOFOLLOW` and ignores symlinks, so `install.sh
 
 ## macOS setup
 
-1. Launch T3 Code once on a fresh Mac before running `./install.sh` so `~/.t3/userdata/environment-id` exists when the themes are stamped. If `./install.sh` ran before first launch, re-run `./install.sh` once after opening T3 Code.
+1. On a fresh Mac, launch T3 Code once to create `~/.t3/userdata/environment-id` for theme stamping. Quit the desktop app before running `./install.sh` so it reads the updated client settings on its next launch.
 2. Run `./install.sh` with `DOTFILES_T3_THEME` to copy all six themes and record `defaultTheme` in `~/.t3/userdata/settings.json`:
 
    ```sh
@@ -23,7 +23,7 @@ T3 Code opens theme files with `O_NOFOLLOW` and ignores symlinks, so `install.sh
    DOTFILES_T3_THEME=ink-meridian-primary ./install.sh
    ```
 
-   Running `./install.sh` without `DOTFILES_T3_THEME` copies and stamps all six files without modifying `~/.t3/userdata/settings.json`.
+   Running `./install.sh` without `DOTFILES_T3_THEME` copies and stamps all six themes, merges the server settings fragment, and keeps the selected macOS theme.
 3. Switch themes at any time from **Settings, Appearance** or the `t3` CLI:
 
    ```sh
@@ -34,6 +34,36 @@ T3 Code opens theme files with `O_NOFOLLOW` and ignores symlinks, so `install.sh
    ```
 
    `t3 theme set` updates only the local T3 server and Desktop app, not remote Desktop clients, and `t3 theme set <path-to-theme.json>` publishes and activates a standalone theme JSON file in one step. `t3 theme clear` removes `defaultTheme` from `settings.json` while leaving connected clients on their current theme. Pick **T3 Code** in **Settings, Appearance** to return a Desktop window to the stock theme.
+
+## Synced settings and voice dictionary
+
+On every run, `./install.sh` reapplies the server and client preferences listed below. Edit the fragments to change which values are synced. Settings outside the fragments, such as worktree roots, provider instances, microphone selection, and favorites, keep their local values.
+
+| Fragment | Target | What it sets |
+| --- | --- | --- |
+| `t3/settings.fragment.json` | `~/.t3/userdata/settings.json` | Dark default appearance, fast worktree checkout, `onReturn` idle compaction, linked environments, `newWorktreesStartFromOrigin`, `removeAgentCreditsOnMerge`, `on-request` agent feedback, and repo-conventions PR writing instructions. |
+| `t3/client-settings.fragment.json` | `~/.t3/userdata/client-settings.json` | `JetBrainsMono Nerd Font Mono` in code blocks and terminal at size `13`, `wide` chat and HTML preview width, `0ms` panel animation, persistent composer context strip, `hideSuccessful` tool visibility, thread usage details, math rendering, proactive panels, Ukrainian and Russian translation to English, and the `14`-term technical voice dictionary (`T3`, `T3 Code`, `agy`, `Antigravity`, `jj`, `Jujutsu`, `Codex`, `justfile`, `Bats`, `Tailscale`, `Ink Meridian`, `mise`, `Rex`, `Orca`). Merged on macOS or when desktop client files exist. |
+| `t3/keybindings.fragment.json` | `~/.t3/userdata/keybindings.json` | Seven custom shortcuts. T3 loads these alongside its built-in shortcuts. |
+
+The installer keeps non-colliding custom voice terms and unrelated keybindings. It keeps the entire local voice dictionary if the merge would exceed 100 entries or if either dictionary contains non-ASCII terms or aliases.
+
+## Shortcuts
+
+Key custom and companion built-in shortcuts in T3 Code (full list in [Keybindings](../reference/keybindings.md#t3-code)).
+
+| Key | Action | Source |
+| --- | --- | --- |
+| `Ctrl+Alt+Shift+H` | Cycle linked host in composer | `t3/keybindings.fragment.json` |
+| `Cmd+Option+Shift+R` | Run project `check` script | `t3/keybindings.fragment.json` |
+| `Cmd+.` | Stop current thread turn | `t3/keybindings.fragment.json` |
+| `Cmd+Alt+Shift+B` | Maximize or restore right panel | `t3/keybindings.fragment.json` |
+| `Cmd+Alt+Up` / `Down` | Adjust reasoning effort | `t3/keybindings.fragment.json` |
+| `Cmd+Alt+R` | Regenerate thread title | `t3/keybindings.fragment.json` |
+| `Cmd+Shift+H` | Open composer host picker | T3 built-in |
+| `Cmd+Shift+S` | Settle active thread | T3 built-in |
+| `Cmd+Alt+A` | Select theme | T3 built-in |
+| `Cmd+Shift+D` | Toggle voice dictation | T3 built-in |
+| `Cmd+Enter` | Send draft in background or alternate follow-up | T3 built-in |
 
 ## Two Macs: relative vs fixed host colors
 
@@ -52,7 +82,7 @@ On a Linux dev VM (see [Dev VM on AWS](dev-vm.md)) with Tailscale connected and 
 t3-server-setup --check     # read-only check of Tailscale, systemd, runtime and tools
 t3-server-setup             # install or update T3 service, Tailscale Serve and themes
 t3-server-setup --pair      # print a pairing link on an interactive TTY
-t3-server-setup --protect   # set or rotate server passcode protection on an interactive TTY
+t3-server-setup --protect   # protect the Linux systemd service from OOM kills
 ```
 
 To use `Ink Meridian` on the Linux host instead of `env-remote`, pass `DOTFILES_T3_THEME=ink-meridian-remote ./install.sh` or run `t3 theme set ink-meridian-remote`.

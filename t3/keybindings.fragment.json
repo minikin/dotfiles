@@ -1,0 +1,37 @@
+[
+  {
+    "key": "ctrl+alt+shift+h",
+    "command": "composer.cycleHost",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+.",
+    "command": "thread.stop",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+alt+shift+b",
+    "command": "rightPanel.toggleMaximized",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+alt+arrowup",
+    "command": "composer.increaseEffort",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+alt+arrowdown",
+    "command": "composer.decreaseEffort",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+alt+shift+r",
+    "command": "script.check.run",
+    "when": "!terminalFocus"
+  },
+  {
+    "key": "mod+alt+r",
+    "command": "thread.regenerateTitle",
+    "when": "!terminalFocus"
+  }
+]

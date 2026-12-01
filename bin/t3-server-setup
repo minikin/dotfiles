@@ -617,6 +617,8 @@ if [[ $OS == Linux ]] && (( ! CHECK && ! ${desktop_dir:-0} )) &&
       fi
       if (( DRY )); then
         echo "+ install T3 themes into $T3_HOME/userdata/themes and set defaultTheme=env-remote when unset"
+        [[ -f $DOTFILES_REPO/t3/settings.fragment.json && ! -L $DOTFILES_REPO/t3/settings.fragment.json ]] &&
+          echo "+ merge t3/settings.fragment.json into $T3_HOME/userdata/settings.json"
       else
         if [[ -z $_env_id ]]; then
           note "$_env_file not found yet (re-run t3-server-setup after T3 starts to stamp local host ID)"
@@ -677,24 +679,58 @@ if [[ $OS == Linux ]] && (( ! CHECK && ! ${desktop_dir:-0} )) &&
           fi
         done
         _sfile="$T3_HOME/userdata/settings.json"
-        if [[ ( -e $_sfile || -L $_sfile ) && ( ! -f $_sfile || -L $_sfile ) ]]; then
-          warn "skip defaultTheme in $_sfile (not a regular file)"
-        elif [[ -f $_sfile ]] && ! jq -e --slurpfile c "$_sfile" -n '($c | length) == 0 or (($c | length) == 1 and ($c[0] | type) == "object")' >/dev/null 2>&1; then
-          warn "skip defaultTheme in $_sfile (not a JSON object)"
-        elif [[ ! -s $_sfile ]] || ! jq -e '((.defaultTheme | type) == "string") and ((.defaultTheme | length) > 0)' "$_sfile" >/dev/null 2>&1; then
-          if [[ ! -f $T3_HOME/userdata/themes/env-remote.json || -L $T3_HOME/userdata/themes/env-remote.json ]]; then
-            warn "skip defaultTheme=env-remote ($T3_HOME/userdata/themes/env-remote.json is not a regular file)"
+        _sfrag="$DOTFILES_REPO/t3/settings.fragment.json"
+        _has_sfrag=0
+        if [[ -f $_sfrag && ! -L $_sfrag ]]; then
+          if jq -es 'length == 1 and (.[0] | type) == "object"' "$_sfrag" >/dev/null 2>&1; then
+            _has_sfrag=1
           else
+            warn "skip T3 settings fragment $_sfrag (expected one JSON object)"
+          fi
+        fi
+        if [[ ( -e $_sfile || -L $_sfile ) && ( ! -f $_sfile || -L $_sfile ) ]]; then
+          warn "skip T3 settings in $_sfile (not a regular file)"
+        elif [[ -f $_sfile ]] && ! jq -e --slurpfile c "$_sfile" -n '($c | length) == 0 or (($c | length) == 1 and ($c[0] | type) == "object")' >/dev/null 2>&1; then
+          warn "skip T3 settings in $_sfile (not a JSON object)"
+        else
+          _want_def=0
+          if [[ ! -s $_sfile ]] || ! jq -e '((.defaultTheme | type) == "string") and ((.defaultTheme | length) > 0)' "$_sfile" >/dev/null 2>&1; then
+            if [[ ! -f $T3_HOME/userdata/themes/env-remote.json || -L $T3_HOME/userdata/themes/env-remote.json ]]; then
+              warn "skip defaultTheme=env-remote ($T3_HOME/userdata/themes/env-remote.json is not a regular file)"
+            else
+              _want_def=1
+            fi
+          fi
+          if (( _has_sfrag || _want_def )); then
             mkdir -p "$T3_HOME/userdata"
             _stmp=$(mktemp "$T3_HOME/userdata/.settings.XXXXXX")
             TMP_FILES+=("$_stmp")
+            _s_cur=(--argjson cur '[]')
+            [[ -f $_sfile ]] && _s_cur=(--slurpfile cur "$_sfile")
+            _s_add=(--argjson add '[{}]')
+            (( _has_sfrag )) && _s_add=(--slurpfile add "$_sfrag")
+            jq -n "${_s_cur[@]}" "${_s_add[@]}" --argjson want_def "$_want_def" '
+              ($cur[0] // {}) as $c
+              | $add[0] as $a
+              | ($c * $a)
+              | if ($a.defaultAppearance // "") == "" then .
+                elif ($c.defaultAppearance // "") == $a.defaultAppearance
+                   and (($c.defaultAppearanceSetAt | type) == "string")
+                   and (($c.defaultAppearanceSetAt | length) > 0)
+                then .
+                else . + {defaultAppearanceSetAt: (now | todateiso8601)}
+                end
+              | if $want_def == 1 then
+                  . + {defaultTheme: "env-remote", defaultThemeSetAt: (now | todateiso8601)}
+                else .
+                end
+            ' > "$_stmp"
             if [[ -f $_sfile ]]; then
-              jq -n --slurpfile cur "$_sfile" '
-                (($cur[0] // {}) + {defaultTheme: "env-remote", defaultThemeSetAt: (now | todateiso8601)})
-              ' > "$_stmp"
-              if ! t3_copy_mode "$_sfile" "$_stmp"; then
+              if jq -e --slurpfile a "$_sfile" --slurpfile b "$_stmp" -n '($a | length) == 1 and $a[0] == $b[0]' >/dev/null 2>&1; then
                 rm -f "$_stmp"
-                warn "skip defaultTheme in $_sfile (cannot preserve mode)"
+              elif ! t3_copy_mode "$_sfile" "$_stmp"; then
+                rm -f "$_stmp"
+                warn "skip T3 settings in $_sfile (cannot preserve mode)"
               else
                 _sbak=$(t3_backup_path "$_sfile")
                 _btmp=$(mktemp "$T3_HOME/userdata/.bak.XXXXXX")
@@ -702,18 +738,25 @@ if [[ $OS == Linux ]] && (( ! CHECK && ! ${desktop_dir:-0} )) &&
                 cat "$_sfile" > "$_btmp"
                 if ! t3_copy_mode "$_sfile" "$_btmp"; then
                   rm -f "$_stmp" "$_btmp"
-                  warn "skip defaultTheme in $_sfile (cannot preserve mode)"
+                  warn "skip T3 settings in $_sfile (cannot preserve mode)"
                 else
                   mv "$_btmp" "$_sbak"
                   mv "$_stmp" "$_sfile"
-                  ok "set defaultTheme=env-remote in $_sfile (backup: $_sbak)"
+                  if (( _want_def )); then
+                    ok "updated T3 settings and defaultTheme=env-remote in $_sfile (backup: $_sbak)"
+                  else
+                    ok "updated T3 settings in $_sfile (backup: $_sbak)"
+                  fi
                 fi
               fi
             else
-              jq -n '{defaultTheme: "env-remote", defaultThemeSetAt: (now | todateiso8601)}' > "$_stmp"
               chmod "$_def_mode" "$_stmp"
               mv "$_stmp" "$_sfile"
-              ok "set defaultTheme=env-remote in $_sfile"
+              if (( _want_def )); then
+                ok "wrote T3 settings and defaultTheme=env-remote in $_sfile"
+              else
+                ok "wrote T3 settings in $_sfile"
+              fi
             fi
           fi
         fi

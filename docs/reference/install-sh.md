@@ -70,7 +70,7 @@ The script prints a `==` header before each step.
 | 4    | `== Claude Code settings`    | Merges `claude/settings.fragment.json` into `~/.claude/settings.json`.                           |
 | 5    | `== agy hooks`               | Merges `agy/hooks.fragment.json` into `~/.gemini/config/hooks.json`.                             |
 | 6    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
-| 7    | `== T3 Code themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. |
+| 7    | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. |
 | 8    | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
 | 9    | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
 | 10   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, with a second identity, `DOTFILES_PERSONAL_DIR`. |
@@ -242,7 +242,7 @@ regular files already present at either destination are preserved with `skip`
 instead of replaced, and `hooks.json` is never linked into T3 profiles because
 a non-empty profile `hooks.json` disables T3's Antigravity text generation.
 
-### `~/.t3/userdata/themes` and `settings.json`
+### `~/.t3/userdata/themes`, `settings.json`, `client-settings.json`, and `keybindings.json`
 
 T3 Code opens theme JSON files with `O_NOFOLLOW` and ignores symlinked themes,
 so `install.sh` writes regular files for both dark families under
@@ -255,22 +255,38 @@ permissions. When `~/.t3/userdata/environment-id` is a regular file containing a
 UUID, `install.sh` replaces `00000000-0000-0000-0000-000000000000` in the
 installed copies so sidebar thread rows, details cards, and headers track the
 local host. Before T3's first launch, that file does not exist yet, so
-`install.sh` prints a note to re-run once T3 starts. If `~/.t3`,
-`~/.t3/userdata`, or `~/.t3/userdata/themes` exists as a non-directory,
-`install.sh` warns and skips the themes step (exiting `1` only when
-`DOTFILES_T3_THEME` is set). See [T3 Code](../guides/t3-code.md) for theme switching
-and two-Mac setups.
+`install.sh` prints a note to re-run once T3 starts. If `~/.t3` or
+`~/.t3/userdata` exists as a non-directory, `install.sh` warns and skips the
+entire T3 config and themes section (exiting `1` when `DOTFILES_T3_THEME` is
+set). If `~/.t3/userdata/themes` is a non-directory, it skips theme installation
+(exiting `1` when `DOTFILES_T3_THEME` is set) and omits the implicit Linux
+`env-remote` default while still merging settings fragments. See
+[T3 Code](../guides/t3-code.md) for theme switching, shortcuts, and two-Mac
+setups.
 
-`~/.t3/userdata/settings.json` is updated with `defaultTheme` and
-`defaultThemeSetAt` only when `DOTFILES_T3_THEME` is set, or on Linux when
-`defaultTheme` is missing or empty and `desktop-settings.json` is absent
-(defaulting to `env-remote`). On macOS with `DOTFILES_T3_THEME` unset,
-`install.sh` leaves `settings.json` untouched so you can choose a local theme
-(`env-local-*` or `ink-meridian-*`) via `t3 theme set` or Settings, Appearance. When `DOTFILES_T3_THEME` is set, a
-non-regular, invalid, or non-object `~/.t3/userdata/settings.json` leaves the
-path untouched, prints `T3 settings merge failed`, and exits `1`, whereas the
-implicit Linux `env-remote` default warns and skips non-regular or
-unparseable files without stopping the install.
+Three fragment merges run under `~/.t3/userdata/` using regular non-symlink file
+guards and idempotent `replace_if_changed` backups:
+
+- `settings.json` (`t3/settings.fragment.json`): merged on both macOS and Linux,
+  preserving unrelated keys and keeping `defaultAppearanceSetAt` when
+  `defaultAppearance` already matches. `defaultTheme` and `defaultThemeSetAt`
+  are added only when `DOTFILES_T3_THEME` is set, or on headless Linux when
+  `defaultTheme` is unset and `desktop-settings.json` is absent (`env-remote`).
+  When `DOTFILES_T3_THEME` is set, a non-regular or invalid JSON target fails
+  with `T3 settings merge failed` and exit `1`, whereas implicit runs warn and
+  skip without stopping the install.
+- `client-settings.json` (`t3/client-settings.fragment.json`): merged on macOS
+  and whenever `desktop-settings.json` or `client-settings.json` exists. Existing
+  client keys (such as `voiceMicrophone` and `favorites`) and any
+  non-colliding `.speechCustomWords` entries stay intact, while any user entry
+  whose normalized term or aliases overlap the fragment's dictionary is replaced
+  so case-insensitive uniqueness holds. If either dictionary contains non-ASCII
+  terms or aliases, or the merge would exceed 100 entries, the local dictionary
+  stays intact. Non-regular or invalid JSON files warn and skip.
+- `keybindings.json` (`t3/keybindings.fragment.json`): merged on desktop hosts
+  or when the file exists. The installer removes entries that match the
+  fragment by `{command, when}` and appends the fragment bindings. It skips
+  non-regular files, invalid JSON arrays, and merges that exceed 256 entries.
 
 ### `~/.gemini/config/skills/rex-orchestrator`
 

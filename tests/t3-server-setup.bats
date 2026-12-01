@@ -734,7 +734,7 @@ JSON
     grep -q 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee:' "$alt/userdata/themes/$id.json"
     ! grep -q '00000000-0000-0000-0000-000000000000' "$alt/userdata/themes/$id.json" || false
   done
-  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0)' "$alt/userdata/settings.json" >/dev/null
+  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0) and .fastWorktreeCheckout == true and .idleCompaction == "onReturn" and .removeAgentCreditsOnMerge == true and .sourceControlWritingStyle.mode == "repo_conventions"' "$alt/userdata/settings.json" >/dev/null
 
   # Existing non-empty defaultTheme is preserved on re-run without calling t3 CLI, and re-run makes no backups.
   printf '{"defaultTheme":"env-local-primary","linkedEnvironmentsEnabled":true}\n' > "$alt/userdata/settings.json"
@@ -742,7 +742,7 @@ JSON
   run_setup --base-dir="$alt"
   [ "$status" -eq 0 ]
   [ ! -s "$STUB_LOG" ]
-  jq -e '.defaultTheme == "env-local-primary" and .linkedEnvironmentsEnabled == true' "$alt/userdata/settings.json" >/dev/null
+  jq -e '.defaultTheme == "env-local-primary" and .linkedEnvironmentsEnabled == true and .fastWorktreeCheckout == true' "$alt/userdata/settings.json" >/dev/null
   [ -L "$alt/userdata/themes"/env-remote.json.bak-* ]
 
   local before_baks
@@ -750,6 +750,20 @@ JSON
   run_setup --base-dir="$alt"
   [ "$status" -eq 0 ]
   [ "$(find "$alt/userdata" -name '*.bak-*' | wc -l | tr -d ' ')" -eq "$before_baks" ]
+}
+
+@test "t3-server-setup: invalid optional settings fragment falls back to the remote theme" {
+  local alt="$HOME/.t3-custom"
+  local dotfiles="$BATS_TEST_TMPDIR/dotfiles"
+  mkdir -p "$alt/userdata" "$dotfiles"
+  cp -R "$REPO_ROOT/t3" "$dotfiles/"
+  : > "$dotfiles/t3/settings.fragment.json"
+  printf '{"pid":%d,"host":"0.0.0.0","origin":"http://127.0.0.1:3773"}\n' "$$" > "$alt/userdata/server-runtime.json"
+
+  DOTFILES_DIR="$dotfiles" run_setup --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [[ $output == *"expected one JSON object"* ]] || false
+  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0) and (has("fastWorktreeCheckout") | not)' "$alt/userdata/settings.json" >/dev/null
 }
 
 @test "t3-server-setup: preserves theme/settings modes and backups, skips dirs and bad settings.json, honors desktop skip and DOTFILES_DIR" {
@@ -844,14 +858,14 @@ sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
   [ "$status" -eq 0 ]
   [ ! -e "$desk/userdata/themes" ]
 
-  # Directory at themes/env-remote.json prevents setting defaultTheme=env-remote in unset settings.json.
+  # Directory at themes/env-remote.json prevents setting defaultTheme=env-remote while still merging settings.fragment.json.
   local blocked="$HOME/.t3-blocked"
   mkdir -p "$blocked/userdata/themes/env-remote.json"
   printf '{"pid":%d,"host":"0.0.0.0","origin":"http://127.0.0.1:3773"}\n' "$$" >"$blocked/userdata/server-runtime.json"
   run_setup --base-dir="$blocked"
   [ "$status" -eq 0 ]
   [[ $output == *"skip defaultTheme=env-remote"* ]] || false
-  [ ! -e "$blocked/userdata/settings.json" ]
+  jq -e '(.defaultTheme // "") == "" and .fastWorktreeCheckout == true' "$blocked/userdata/settings.json" >/dev/null
 
   # DOTFILES_DIR overrides repo resolution, re-stamps once environment-id appears, and missing themes prints a note.
   local custom_repo="$BATS_TEST_TMPDIR/custom-dotfiles"

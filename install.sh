@@ -109,7 +109,7 @@ replace_if_changed() {
   elif [[ -f $file ]]; then
     local bak
     bak=$(backup_path "$file")
-    cp "$file" "$bak"
+    cp -p "$file" "$bak"
     mv "$tmp" "$file"
     echo "ok   $file updated (backup: $bak)"
   else
@@ -377,82 +377,159 @@ install_t3_theme() {
   fi
 }
 
-echo "== T3 Code themes"
-t3_obstructed=''
-for t3_p in "$HOME/.t3" "$HOME/.t3/userdata" "$HOME/.t3/userdata/themes"; do
+merge_t3_json() {
+  local src_label=$1 dest=$2 strict=$3 err_kind=$4 filter=$5
+  shift 5
+  if (( DRY )); then
+    echo "+ merge $src_label into $dest"
+    return 0
+  fi
+  if [[ ( -e $dest || -L $dest ) && ( ! -f $dest || -L $dest ) ]]; then
+    if (( strict )); then
+      echo "T3 settings merge failed: $dest is not a regular file" >&2
+      exit 1
+    fi
+    echo "warn skip $dest: not a regular file" >&2
+    return 0
+  fi
+  command -v jq >/dev/null || { echo "jq is required — run: brew bundle" >&2; exit 1; }
+  [[ -e ${dest%/*} || -L ${dest%/*} ]] || { mkdir -p "$HOME/.t3" && mkdir -m 700 "${dest%/*}"; }
+  mkdir -p "${dest%/*}"
+  local tmp jq_src
+  tmp=$(merge_tmp "$dest")
+  jq_src=(--argjson cur '[]')
+  [[ -f $dest ]] && jq_src=(--slurpfile cur "$dest")
+  if jq -n "${jq_src[@]}" "$@" "$filter" > "$tmp" 2>/dev/null; then
+    replace_if_changed "$dest" "$tmp"
+  elif (( strict )); then
+    rm -f "$tmp"
+    echo "T3 settings merge failed: $dest untouched" >&2
+    exit 1
+  else
+    rm -f "$tmp"
+    echo "warn skip $dest: not a valid $err_kind, leaving untouched" >&2
+  fi
+}
+
+echo "== T3 Code config and themes"
+t3_base_obstructed=''
+for t3_p in "$HOME/.t3" "$HOME/.t3/userdata"; do
   if [[ ( -e $t3_p || -L $t3_p ) && ! -d $t3_p ]]; then
-    t3_obstructed=$t3_p
+    t3_base_obstructed=$t3_p
     break
   fi
 done
-if [[ -n $t3_obstructed ]]; then
-  echo "warn skip T3 themes: $t3_obstructed is not a directory" >&2
+if [[ -n $t3_base_obstructed ]]; then
+  echo "warn skip T3 Code config: $t3_base_obstructed is not a directory" >&2
   [[ -n $T3_THEME ]] && exit 1
 else
-  t3_env_id=''
-  t3_env_file=$HOME/.t3/userdata/environment-id
-  if [[ -f $t3_env_file && ! -L $t3_env_file ]]; then
-    t3_env_id=$(head -c 128 "$t3_env_file" 2>/dev/null | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' || true)
-    [[ $t3_env_id =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || t3_env_id=''
+  t3_themes_obstructed=0
+  t3_themes_dir=$HOME/.t3/userdata/themes
+  if [[ ( -e $t3_themes_dir || -L $t3_themes_dir ) && ! -d $t3_themes_dir ]]; then
+    echo "warn skip T3 themes: $t3_themes_dir is not a directory" >&2
+    [[ -n $T3_THEME ]] && exit 1
+    t3_themes_obstructed=1
+  else
+    t3_env_id=''
+    t3_env_file=$HOME/.t3/userdata/environment-id
+    if [[ -f $t3_env_file && ! -L $t3_env_file ]]; then
+      t3_env_id=$(head -c 128 "$t3_env_file" 2>/dev/null | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' || true)
+      [[ $t3_env_id =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || t3_env_id=''
+    fi
+    for theme_src in "$REPO"/t3/themes/*.json; do
+      [[ -f $theme_src ]] || continue
+      install_t3_theme "$theme_src" "$t3_themes_dir/${theme_src##*/}" "$t3_env_id"
+    done
+    if (( ! DRY )) && [[ -z $t3_env_id ]]; then
+      echo "note $t3_env_file not found yet (re-run ./install.sh after starting T3 Code once to stamp local host ID)"
+    fi
   fi
-  for theme_src in "$REPO"/t3/themes/*.json; do
-    [[ -f $theme_src ]] || continue
-    install_t3_theme "$theme_src" "$HOME/.t3/userdata/themes/${theme_src##*/}" "$t3_env_id"
-  done
-  if (( ! DRY )) && [[ -z $t3_env_id ]]; then
-    echo "note $t3_env_file not found yet (re-run ./install.sh after starting T3 Code once to stamp local host ID)"
-  fi
+
   want_t3_theme=$T3_THEME
   t3_only_if_unset=0
-  if [[ -z $want_t3_theme && $OS != darwin* ]] &&
+  if [[ -z $want_t3_theme && $OS != darwin* ]] && (( ! t3_themes_obstructed )) &&
      [[ ! -e $HOME/.t3/userdata/desktop-settings.json && ! -L $HOME/.t3/userdata/desktop-settings.json ]]; then
     want_t3_theme='env-remote'
     t3_only_if_unset=1
   fi
-  if [[ -n $want_t3_theme ]]; then
-    T3_SETTINGS=$HOME/.t3/userdata/settings.json
-    if (( DRY )); then
-      if (( t3_only_if_unset )); then
-        echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS (when unset)"
-      else
-        echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS"
-      fi
-    elif [[ ( -e $T3_SETTINGS || -L $T3_SETTINGS ) && ( ! -f $T3_SETTINGS || -L $T3_SETTINGS ) ]]; then
-      if (( t3_only_if_unset )); then
-        echo "warn skip $T3_SETTINGS: not a regular file" >&2
-      else
-        echo "T3 settings merge failed: $T3_SETTINGS is not a regular file" >&2
-        exit 1
-      fi
+  T3_SETTINGS=$HOME/.t3/userdata/settings.json
+  t3_strict=0
+  [[ -n $T3_THEME ]] && t3_strict=1
+  t3_settings_filter=$(cat <<'JQ'
+    if ($cur | length) == 0 then {}
+    elif ($cur | length) == 1 and ($cur[0] | type) == "object" then $cur[0]
+    else error("settings.json is not a JSON object")
+    end
+    | . as $c
+    | ($c * $add[0])
+    | if ($add[0].defaultAppearance // "") == "" then .
+      elif ($c.defaultAppearance // "") == $add[0].defaultAppearance
+         and (($c.defaultAppearanceSetAt | type) == "string")
+         and (($c.defaultAppearanceSetAt | length) > 0)
+      then .
+      else . + {defaultAppearanceSetAt: (now | todateiso8601)}
+      end
+    | if $theme == "" then .
+      elif $only_unset == 1 and ((.defaultTheme | type) == "string") and ((.defaultTheme | length) > 0) then .
+      elif (.defaultTheme // "") == $theme then .
+      else . + {defaultTheme: $theme, defaultThemeSetAt: (now | todateiso8601)}
+      end
+JQ
+)
+  merge_t3_json "t3/settings.fragment.json" "$T3_SETTINGS" "$t3_strict" "JSON object" "$t3_settings_filter" \
+    --slurpfile add "$REPO/t3/settings.fragment.json" \
+    --arg theme "$want_t3_theme" \
+    --argjson only_unset "$t3_only_if_unset"
+  if (( DRY )) && [[ -n $want_t3_theme ]]; then
+    if (( t3_only_if_unset )); then
+      echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS (when unset)"
     else
-      command -v jq >/dev/null || { echo "jq is required — run: brew bundle" >&2; exit 1; }
-      [[ -e ${T3_SETTINGS%/*} || -L ${T3_SETTINGS%/*} ]] || { mkdir -p "$HOME/.t3" && mkdir -m 700 "${T3_SETTINGS%/*}"; }
-      mkdir -p "${T3_SETTINGS%/*}"
-      tmp=$(merge_tmp "$T3_SETTINGS")
-      t3_jq_src=(--argjson cur '[]')
-      [[ -f $T3_SETTINGS ]] && t3_jq_src=(--slurpfile cur "$T3_SETTINGS")
-      if jq -n "${t3_jq_src[@]}" \
-            --arg theme "$want_t3_theme" \
-            --argjson only_unset "$t3_only_if_unset" '
-        if ($cur | length) == 0 then {}
-        elif ($cur | length) == 1 and ($cur[0] | type) == "object" then $cur[0]
-        else error("settings.json is not a JSON object")
-        end
-        | if $only_unset == 1 and ((.defaultTheme | type) == "string") and ((.defaultTheme | length) > 0) then .
-          elif (.defaultTheme // "") == $theme then .
-          else . + {defaultTheme: $theme, defaultThemeSetAt: (now | todateiso8601)}
-          end
-      ' > "$tmp" 2>/dev/null; then
-        replace_if_changed "$T3_SETTINGS" "$tmp"
-      elif (( t3_only_if_unset )); then
-        rm -f "$tmp"
-        echo "warn skip $T3_SETTINGS: not a valid JSON object, leaving untouched" >&2
-      else
-        rm -f "$tmp"
-        echo "T3 settings merge failed: $T3_SETTINGS untouched" >&2
-        exit 1
-      fi
+      echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS"
     fi
+  fi
+
+  T3_CLIENT_SETTINGS=$HOME/.t3/userdata/client-settings.json
+  if [[ $OS == darwin* || -e $HOME/.t3/userdata/desktop-settings.json || -e $T3_CLIENT_SETTINGS ]]; then
+    t3_client_filter=$(cat <<'JQ'
+      def tokens: [.term] + (.aliases // []);
+      def norm_tok: sub("^\\s+"; "") | sub("\\s+$"; "") | ascii_downcase;
+      (if ($cur | length) == 0 then {}
+       elif ($cur | length) == 1 and ($cur[0] | type) == "object" then $cur[0]
+       else error("client-settings.json is not a JSON object")
+       end) as $c
+      | $add[0] as $a
+      | ($c.speechCustomWords // []) as $local
+      | ($c * $a)
+      | .speechCustomWords = (
+          # T3 normalizes Unicode tokens. jq's ASCII case folding is safe only for ASCII.
+          if any(($local + $a.speechCustomWords)[] | tokens[]; test("[^\\x00-\\x7F]")) then $local
+          else ($a.speechCustomWords | map(tokens[] | norm_tok)) as $reserved
+          | ($local | map(select((tokens | map(norm_tok) - $reserved | length) == (tokens | length)))) as $kept
+          | ($a.speechCustomWords + $kept) as $merged
+          | if ($merged | length) <= 100 then $merged else $local end
+          end
+        )
+JQ
+)
+    merge_t3_json "t3/client-settings.fragment.json" "$T3_CLIENT_SETTINGS" 0 "JSON object" "$t3_client_filter" \
+      --slurpfile add "$REPO/t3/client-settings.fragment.json"
+  fi
+
+  T3_KEYBINDINGS=$HOME/.t3/userdata/keybindings.json
+  if [[ $OS == darwin* || -e $HOME/.t3/userdata/desktop-settings.json || -e $T3_KEYBINDINGS || -L $T3_KEYBINDINGS ]]; then
+    t3_kb_filter=$(cat <<'JQ'
+      (if ($cur | length) == 0 then []
+       elif ($cur | length) == 1 and ($cur[0] | type) == "array" then $cur[0]
+       else error("keybindings.json is not a JSON array")
+       end) as $c
+      | $add[0] as $a
+      | ($a | map({command, when: (.when // "")})) as $keys
+      | [ $c[] | select((type == "object") and ([{command: .command, when: (.when // "")}] - $keys | length) == 1) ] + $a
+      | if length > 256 then error("exceeds 256 keybindings") else . end
+JQ
+)
+    merge_t3_json "t3/keybindings.fragment.json" "$T3_KEYBINDINGS" 0 "JSON array" "$t3_kb_filter" \
+      --slurpfile add "$REPO/t3/keybindings.fragment.json"
   fi
 fi
 

@@ -1,0 +1,76 @@
+{
+  "fontFamilyCode": "JetBrainsMono Nerd Font Mono, JetBrainsMono Nerd Font, JetBrains Mono, ui-monospace, monospace",
+  "fontFamilyTerminal": "JetBrainsMono Nerd Font Mono, JetBrainsMono Nerd Font, JetBrains Mono, ui-monospace, monospace",
+  "fontSizeTerminal": 13,
+  "chatWidth": "wide",
+  "htmlPreviewWidth": "wide",
+  "panelAnimationDurationMs": 0,
+  "diffIgnoreWhitespace": true,
+  "persistComposerContextStrip": true,
+  "toolCallVisibility": "hideSuccessful",
+  "threadDetailsUsageEnabled": true,
+  "mathRenderingEnabled": true,
+  "proactivePanelsEnabled": true,
+  "speechTranslateToEnglish": true,
+  "speechSilenceFiltering": true,
+  "speechStreaming": true,
+  "speechRemoveFillerWords": true,
+  "speechCustomWords": [
+    {
+      "term": "T3 Code",
+      "aliases": ["test three code", "t three code"]
+    },
+    {
+      "term": "T3",
+      "aliases": ["test 3", "test three", "t three"]
+    },
+    {
+      "term": "agy",
+      "aliases": ["eggy", "AGI", "Gravity"]
+    },
+    {
+      "term": "Antigravity",
+      "aliases": ["anti gravity", "anti-gravity"]
+    },
+    {
+      "term": "jj",
+      "aliases": ["jay jay", "j j"]
+    },
+    {
+      "term": "Jujutsu",
+      "aliases": ["ju jutsu"]
+    },
+    {
+      "term": "Codex",
+      "aliases": ["code x"]
+    },
+    {
+      "term": "justfile",
+      "aliases": ["just file"]
+    },
+    {
+      "term": "Bats",
+      "aliases": ["bats tests"]
+    },
+    {
+      "term": "Tailscale",
+      "aliases": ["tail scale"]
+    },
+    {
+      "term": "Ink Meridian",
+      "aliases": ["inc meridian"]
+    },
+    {
+      "term": "mise",
+      "aliases": ["meese"]
+    },
+    {
+      "term": "Rex",
+      "aliases": []
+    },
+    {
+      "term": "Orca",
+      "aliases": []
+    }
+  ]
+}

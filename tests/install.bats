@@ -1107,8 +1107,10 @@ EOF
   [ -L "$tdir"/env-remote.json.bak-* ]
   [ -L "$tdir"/env-local-primary.json.bak-* ]
   [ "$(cat "$BATS_TEST_TMPDIR/old-remote.json")" = '{"old":true}' ]
-  # macOS does not touch settings.json when DOTFILES_T3_THEME is unset.
-  [ ! -e "$HOME/.t3/userdata/settings.json" ]
+  # macOS merges server/client fragments without setting defaultTheme when DOTFILES_T3_THEME is unset, and creates missing keybindings.json.
+  jq -e '(.defaultTheme // "") == "" and .fastWorktreeCheckout == true and .idleCompaction == "onReturn" and .removeAgentCreditsOnMerge == true' "$HOME/.t3/userdata/settings.json" >/dev/null
+  jq -e '.chatWidth == "wide" and .persistComposerContextStrip == true and .speechTranslateToEnglish == true and (.speechCustomWords | length == 14)' "$HOME/.t3/userdata/client-settings.json" >/dev/null
+  jq -e 'length == 7' "$HOME/.t3/userdata/keybindings.json" >/dev/null
 
   # Stamping local environment-id replaces the placeholder across all 3 files once, then idempotent.
   printf '11111111-2222-3333-4444-555555555555\n' > "$HOME/.t3/userdata/environment-id"
@@ -1130,7 +1132,8 @@ EOF
   local sfile="$HOME/.t3/userdata/settings.json"
   DOTFILES_OS=linux-gnu run_install
   [ "$status" -eq 0 ]
-  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0)' "$sfile" >/dev/null
+  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0) and .fastWorktreeCheckout == true and .idleCompaction == "onReturn"' "$sfile" >/dev/null
+  [ ! -e "$HOME/.t3/userdata/client-settings.json" ]
 
   local first_ts before_backups
   first_ts=$(jq -r '.defaultThemeSetAt' "$sfile")
@@ -1229,6 +1232,8 @@ for p in paths:
         i = j
     c = d["colors"]
     assert cr(c["text"], c["canvas"]) >= 7.0
+    assert min(cr("#737373", c[bg]) for bg in ("canvas", "surface", "surfaceRaised", "surfaceOverlay")) >= 3.0
+    assert "@media (prefers-reduced-motion: no-preference)" in css
     assert cr(c["textMuted"], c["surfaceOverlay"]) >= 4.5
     assert cr(c["placeholder"], c["surfaceOverlay"]) >= 4.5
     assert cr(c["accentForeground"], c["accent"]) >= 4.5
@@ -1246,8 +1251,35 @@ for p in paths:
     assert host_colors == expected_hosts[os.path.basename(p)], (p, host_colors)
     assert "[data-thread-details-card] [data-composer-context-control]" in css
     assert ":is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock" in css
+    assert '[data-timeline-row-kind="work"]' in css
+    assert ".chat-markdown table" in css
+    assert "--app-scrollbar-thumb: #737373;" in css
+    assert "--app-scrollbar-thumb-hover: #8F8F8F;" in css
     for bad in ("\\", "url(", "image-set(", "src("):
         assert bad not in css.lower(), (p, bad)
+
+t3_dir = os.path.dirname(themes_dir)
+sfrag = json.load(open(os.path.join(t3_dir, "settings.fragment.json")))
+assert isinstance(sfrag, dict) and sfrag["fastWorktreeCheckout"] is True
+assert sfrag["idleCompaction"] == "onReturn" and "defaultTheme" not in sfrag
+
+cfrag = json.load(open(os.path.join(t3_dir, "client-settings.fragment.json")))
+assert isinstance(cfrag, dict) and cfrag["chatWidth"] == "wide"
+words = cfrag["speechCustomWords"]
+assert 1 <= len(words) <= 100
+seen = set()
+for entry in words:
+    assert 1 <= len(entry["term"]) <= 50 and len(entry["aliases"]) <= 8
+    for raw in [entry["term"], *entry["aliases"]]:
+        norm = raw.strip().lower()
+        assert 1 <= len(raw) <= 50 and norm not in seen, raw
+        seen.add(norm)
+
+kfrag = json.load(open(os.path.join(t3_dir, "keybindings.fragment.json")))
+assert isinstance(kfrag, list) and 1 <= len(kfrag) <= 256
+for item in kfrag:
+    assert isinstance(item["key"], str) and item["key"]
+    assert isinstance(item["command"], str) and item["command"]
 PY
 
   # Fresh install creates ~/.t3/userdata at mode 700.
@@ -1352,12 +1384,13 @@ sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
   [[ $output == *"not a valid JSON object, leaving untouched"* ]] || false
   [[ $(cat "$sfile") == *"// comment"* ]] || false
 
-  # Linux skips implicit defaultTheme on desktop-owned userdata, and warns/skips obstructed themes dir.
-  rm -f "$sfile"
+  # Linux skips implicit defaultTheme on desktop-owned userdata while merging server/client fragments, and warns/skips obstructed themes dir.
+  rm -f "$sfile" "$HOME/.t3/userdata/client-settings.json"
   echo '{}' > "$HOME/.t3/userdata/desktop-settings.json"
   DOTFILES_OS=linux-gnu run_install
   [ "$status" -eq 0 ]
-  [ ! -e "$sfile" ]
+  jq -e '(.defaultTheme // "") == "" and .fastWorktreeCheckout == true' "$sfile" >/dev/null
+  jq -e '.chatWidth == "wide" and .speechTranslateToEnglish == true' "$HOME/.t3/userdata/client-settings.json" >/dev/null
 
   rm -rf "$HOME/.t3/userdata/themes"
   printf 'blocker\n' > "$HOME/.t3/userdata/themes"
@@ -1368,4 +1401,106 @@ sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
   DOTFILES_T3_THEME=env-local-primary run_install
   [ "$status" -eq 1 ]
   [[ $output == *"is not a directory"* ]] || false
+}
+
+@test "install: keeps T3 voice dictionaries that cannot be merged safely" {
+  local cfile="$HOME/.t3/userdata/client-settings.json"
+  mkdir -p "${cfile%/*}"
+
+  jq -n '{speechCustomWords: [range(100) | {term: ("local" + tostring), aliases: []}]}' > "$cfile"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  jq -e '.chatWidth == "wide" and (.speechCustomWords | length == 100 and .[0].term == "local0")' "$cfile" >/dev/null
+
+  jq -n '{speechCustomWords: [{term: "In\u212A Meridian", aliases: ["\uFEFFT3"]}]}' > "$cfile"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  jq -e '.chatWidth == "wide" and .speechCustomWords == [{term: "In\u212A Meridian", aliases: ["\uFEFFT3"]}]' "$cfile" >/dev/null
+}
+
+@test "install: merges T3 client-settings, server settings, and existing keybindings idempotently with safety guards" {
+  local udir="$HOME/.t3/userdata"
+  local cfile="$udir/client-settings.json"
+  local kfile="$udir/keybindings.json"
+  mkdir -p "$udir"
+
+  cat > "$cfile" <<'EOF'
+{"voiceMicrophone":"Built-in","favorites":[{"provider":"codex","model":"gpt-6.2-sol"}],"speechCustomWords":[{"term":"t3","aliases":["old alias"]},{"term":"MyCustom","aliases":["my custom"]}]}
+EOF
+  chmod 600 "$cfile"
+
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ "$(file_mode "$cfile")" = "600" ]
+  [ -f "$udir"/client-settings.json.bak-* ]
+  [ "$(file_mode "$udir"/client-settings.json.bak-*)" = "600" ]
+  jq -e '.voiceMicrophone == "Built-in" and (.favorites | length == 1) and .chatWidth == "wide" and .fontFamilyCode != "" and (.speechCustomWords | length == 15)' "$cfile" >/dev/null
+  jq -e '(.speechCustomWords | map([.term] + .aliases) | flatten | map(ascii_downcase)) as $all | ($all | length) == ($all | unique | length)' "$cfile" >/dev/null
+  jq -e 'length == 7 and any(.[]; .command == "script.check.run" and .key == "mod+alt+shift+r")' "$kfile" >/dev/null
+
+  local before_backups
+  before_backups=$(count_backups)
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ "$(count_backups)" -eq "$before_backups" ]
+  [[ $output == *"$cfile (unchanged)"* ]] || false
+
+  # An empty keybindings array is populated with the custom bindings.
+  printf '[]\n' > "$kfile"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  jq -e 'length == 7' "$kfile" >/dev/null
+
+  # Populated keybindings array keeps unrelated entries, updates matching command+when, preserves mode, and stays idempotent.
+  cat > "$kfile" <<'EOF'
+[{"key":"mod+b","command":"sidebar.toggle"},{"key":"ctrl+x","command":"thread.stop","when":"!terminalFocus"}]
+EOF
+  rm -f "$kfile".bak-*
+  chmod 600 "$kfile"
+
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ "$(file_mode "$kfile")" = "600" ]
+  [ -f "$udir"/keybindings.json.bak-* ]
+  [ "$(file_mode "$udir"/keybindings.json.bak-*)" = "600" ]
+  jq -e 'length == 8 and (map(select(.command == "sidebar.toggle")) | length == 1) and (map(select(.command == "thread.stop")) | length == 1 and .[0].key == "mod+.")' "$kfile" >/dev/null
+
+  before_backups=$(count_backups)
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ "$(count_backups)" -eq "$before_backups" ]
+  [[ $output == *"$kfile (unchanged)"* ]] || false
+
+  # Symlink, directory, and invalid JSON on client-settings and keybindings warn and stay untouched.
+  rm -f "$cfile" "$kfile"
+  printf '{ bad' > "$cfile"
+  mkdir -p "$kfile"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"skip $cfile: not a valid JSON object"* ]] || false
+  [[ $output == *"skip $kfile: not a regular file"* ]] || false
+  [ "$(cat "$cfile")" = '{ bad' ]
+  [ -d "$kfile" ]
+
+  rm -rf "$cfile" "$kfile"
+  printf '{"chatWidth":"full"}\n' > "$BATS_TEST_TMPDIR/real-client.json"
+  ln -s "$BATS_TEST_TMPDIR/real-client.json" "$cfile"
+  printf '{ bad' > "$kfile"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"skip $cfile: not a regular file"* ]] || false
+  [[ $output == *"skip $kfile: not a valid JSON array"* ]] || false
+  [ -L "$cfile" ]
+  [ "$(cat "$kfile")" = '{ bad' ]
+
+  # Obstructed ~/.t3/userdata skips T3 config safely unless DOTFILES_T3_THEME is explicit.
+  rm -rf "$udir"
+  printf 'blk\n' > "$udir"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"skip T3 Code config: $udir is not a directory"* ]] || false
+  [ -f "$udir" ]
+  DOTFILES_T3_THEME=ink-meridian-primary run_install
+  [ "$status" -eq 1 ]
+  [[ $output == *"skip T3 Code config: $udir is not a directory"* ]] || false
 }

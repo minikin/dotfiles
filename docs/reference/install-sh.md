@@ -42,6 +42,7 @@ without changing anything.
 | `DOTFILES_OPENINTERMINAL_APP` | Path to `OpenInTerminal.app`. Empty skips the OpenInTerminal step, which `fake_home` sets in tests. | `/Applications/OpenInTerminal.app` |
 | `DOTFILES_LSREGISTER` | Path to macOS `lsregister` used by `scripts/configure-openinterminal.sh`. Empty in tests skips LaunchServices registration. | `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister` |
 | `DOTFILES_OIT_POLL_SLEEP` | Seconds `scripts/configure-openinterminal.sh` waits between container checks after launching `OpenInTerminal.app`. Tests set `0`. | `0.5` |
+| `DOTFILES_T3_THEME` | Theme ID written to `~/.t3/userdata/settings.json` (any `t3/themes/<id>.json` theme or a built-in T3 theme). | Unset on macOS, `env-remote` on Linux when `defaultTheme` is unset or empty and `desktop-settings.json` is absent. |
 
 `DOTFILES_NAME` is the switch. With it set, all six values come from the
 environment and a missing one is an empty answer. An empty `DOTFILES_EMAIL`
@@ -69,14 +70,15 @@ The script prints a `==` header before each step.
 | 4    | `== Claude Code settings`    | Merges `claude/settings.fragment.json` into `~/.claude/settings.json`.                           |
 | 5    | `== agy hooks`               | Merges `agy/hooks.fragment.json` into `~/.gemini/config/hooks.json`.                             |
 | 6    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
-| 7    | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
-| 8    | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
-| 9    | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, with a second identity, `DOTFILES_PERSONAL_DIR`. |
-| 10   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
-| 11   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
-| 12   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
-| 13   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
-| 14   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
+| 7    | `== T3 Code themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. |
+| 8    | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
+| 9    | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
+| 10   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, with a second identity, `DOTFILES_PERSONAL_DIR`. |
+| 11   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
+| 12   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
+| 13   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
+| 14   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
+| 15   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
 
 ## Linked files
 
@@ -239,6 +241,34 @@ For each Antigravity profile directory matching
 regular files already present at either destination are preserved with `skip`
 instead of replaced, and `hooks.json` is never linked into T3 profiles because
 a non-empty profile `hooks.json` disables T3's Antigravity text generation.
+
+### `~/.t3/userdata/themes` and `settings.json`
+
+T3 Code opens theme JSON files with `O_NOFOLLOW` and ignores symlinked themes,
+so `install.sh` writes regular files for `env-local-primary.json`,
+`env-local-secondary.json`, and `env-remote.json` under
+`~/.t3/userdata/themes/`. Any existing symlink or directory at a theme path is
+moved to `<dest>.bak-<stamp>` first, and regular files whose content differs are
+copied to `<dest>.bak-<stamp>` before updating while preserving permissions. When
+`~/.t3/userdata/environment-id` is a regular file containing a UUID, `install.sh`
+replaces `00000000-0000-0000-0000-000000000000` in the installed copies so
+sidebar thread rows and headers track the local host. Before T3's first launch,
+that file does not exist yet, so `install.sh` prints a note to re-run once T3
+starts. If `~/.t3`, `~/.t3/userdata`, or `~/.t3/userdata/themes` exists as a
+non-directory, `install.sh` warns and skips the themes step (exiting `1` only
+when `DOTFILES_T3_THEME` is set).
+
+`~/.t3/userdata/settings.json` is updated with `defaultTheme` and
+`defaultThemeSetAt` only when `DOTFILES_T3_THEME` is set, or on Linux when
+`defaultTheme` is missing or empty and `desktop-settings.json` is absent
+(defaulting to `env-remote`). On macOS with `DOTFILES_T3_THEME` unset,
+`install.sh` leaves `settings.json` untouched so you
+can choose between `env-local-primary` and `env-local-secondary` via
+`t3 theme set` or Settings, Appearance. When `DOTFILES_T3_THEME` is set, a
+non-regular, invalid, or non-object `~/.t3/userdata/settings.json` leaves the
+path untouched, prints `T3 settings merge failed`, and exits `1`, whereas the
+implicit Linux `env-remote` default warns and skips non-regular or
+unparseable files without stopping the install.
 
 ### `~/.gemini/config/skills/rex-orchestrator`
 
@@ -483,13 +513,17 @@ under Keyboard, Keyboard Shortcuts, Screenshots.
 
 Every backup is `<original path>.bak-<stamp>`, where `<stamp>` is
 `date +%Y%m%d-%H%M%S` taken once at start, so all backups from one run share
-it. The script never deletes a backup.
+it. When `<original path>.bak-<stamp>` already exists from an earlier run in
+the same second, merged JSON and T3 theme backups append `.1`, `.2`, and so on.
+The script never deletes a backup.
 
 | What                                   | Backed up when                         |
 | -------------------------------------- | -------------------------------------- |
 | A link destination                     | It exists and does not resolve to the repo file. |
 | `config.ghostty` under Application Support | It exists.                          |
 | `~/.claude/settings.json`              | It exists and the merge changes it.    |
+| `~/.t3/userdata/themes/*.json`         | A symlink, directory, or file with older content exists. |
+| `~/.t3/userdata/settings.json`         | It exists and the `defaultTheme` update changes it. |
 
 `~/.zprofile`, `~/.zshenv`, `identity.toml`, the git config files and `allowed_signers`
 are appended to or written in place, without a backup.
@@ -505,8 +539,10 @@ The script runs under `set -euo pipefail`.
 | `brew bundle`'s | `--brew` and `brew bundle` failed. Packages it installed before the failure stay, and no dotfile step ran. |
 | `1`  | `jq` is not installed (not checked under `--dry-run`).                      |
 | `1`  | The settings merge failed. `settings.json` is untouched.                    |
+| `1`  | The T3 settings merge failed with `DOTFILES_T3_THEME` set. `~/.t3/userdata/settings.json` is untouched. |
 | `1`  | A bad signing key with `DOTFILES_NAME` set, including a file that is not a public key. No identity file is written. |
 | `2`  | An unknown argument.                                                        |
+| `2`  | An unknown `DOTFILES_T3_THEME` value.                                       |
 | `2`  | `DOTFILES_NAME` is set and `DOTFILES_EMAIL` is empty.                       |
 | `2`  | Only one of `DOTFILES_PERSONAL_DIR` and `DOTFILES_PERSONAL_EMAIL` is set.   |
 | `2`  | The second identity's folder is neither absolute nor starts with `~`.       |
@@ -527,6 +563,8 @@ runs only when `ghostty` is on `PATH` or
 | `~/.zprofile`        | `grep` for `mise activate zsh --shims`.                                |
 | `~/.zshenv`          | `grep` for `dotfiles: PATH for non-interactive ssh logins`.            |
 | Claude settings      | `jq` equality of the merged result and the current file.               |
+| T3 Code themes       | `cmp` of the rendered copy and the current file, prints `(unchanged)`. |
+| T3 settings          | Existing `defaultTheme` kept when Linux defaults apply, or `jq` equality when `DOTFILES_T3_THEME` matches. |
 | Identity             | `identity.toml` exists.                                                |
 | Machine settings     | `cmp` of the new content and the current file, prints `(unchanged)`.   |
 | Git signing          | Only when git has no `user.signingkey`.                                |

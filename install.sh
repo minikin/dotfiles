@@ -36,7 +36,7 @@ if [[ -n $T3_THEME ]]; then
       if [[ $T3_THEME =~ ^[a-z0-9][a-z0-9-]{0,47}$ && -f $REPO/t3/themes/$T3_THEME.json ]]; then
         :
       else
-        echo "!! unknown DOTFILES_T3_THEME: $T3_THEME (expected env-local-primary, env-local-secondary, env-remote, or a built-in T3 theme)" >&2
+        echo "!! unknown DOTFILES_T3_THEME: $T3_THEME (expected a theme in t3/themes/, such as env-local-primary or ink-meridian-primary, or a built-in T3 theme)" >&2
         exit 2
       fi
       ;;

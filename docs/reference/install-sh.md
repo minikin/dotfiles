@@ -252,7 +252,7 @@ moved to `<dest>.bak-<stamp>` first, and regular files whose content differs are
 copied to `<dest>.bak-<stamp>` before updating while preserving permissions. When
 `~/.t3/userdata/environment-id` is a regular file containing a UUID, `install.sh`
 replaces `00000000-0000-0000-0000-000000000000` in the installed copies so
-sidebar thread rows and headers track the local host. Before T3's first launch,
+sidebar thread rows, details cards, and headers track the local host. Before T3's first launch,
 that file does not exist yet, so `install.sh` prints a note to re-run once T3
 starts. If `~/.t3`, `~/.t3/userdata`, or `~/.t3/userdata/themes` exists as a
 non-directory, `install.sh` warns and skips the themes step (exiting `1` only

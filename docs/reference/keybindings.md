@@ -71,28 +71,35 @@ runs, keys go to Claude Code, not zsh.
 ## T3 Code
 
 `install.sh` merges `t3/keybindings.fragment.json` into
-`~/.t3/userdata/keybindings.json`. On desktop hosts it creates the file if
-needed. T3 loads its built-in bindings alongside the custom entries.
+`~/.t3/userdata/keybindings.json`, replacing existing entries for the same
+commands. On desktop hosts it creates the file if needed. T3 loads its built-in
+bindings alongside the custom entries (`mod` is `Cmd` on macOS and `Ctrl` on
+Linux and Windows).
 
 | Key | Command | When | Action |
 | --- | --- | --- | --- |
-| `Ctrl+Alt+Shift+H` | `composer.cycleHost` | `!terminalFocus` | Cycle through linked hosts in the composer. |
-| `Cmd+.` | `thread.stop` | `!terminalFocus` | Stop the running turn on the active thread. |
-| `Cmd+Alt+Shift+B` | `rightPanel.toggleMaximized` | `!terminalFocus` | Maximize or restore the right-hand panel. |
-| `Cmd+Alt+Up` | `composer.increaseEffort` | `!terminalFocus` | Increase reasoning effort in the composer. |
-| `Cmd+Alt+Down` | `composer.decreaseEffort` | `!terminalFocus` | Decrease reasoning effort in the composer. |
-| `Cmd+Option+Shift+R` | `script.check.run` | `!terminalFocus` | Run the active project's `check` toolbar script. |
-| `Cmd+Alt+R` | `thread.regenerateTitle` | `!terminalFocus` | Regenerate the current thread's title. |
+| `ctrl+shift+h` | `composer.cycleHost` | `!terminalFocus && isMac` | Cycle through linked hosts in an unsent draft on macOS. |
+| `ctrl+alt+h` | `composer.cycleHost` | `!terminalFocus && !isMac` | Cycle through linked hosts in an unsent draft on Linux and Windows. |
+| `mod+.` | `thread.stop` | `!terminalFocus` | Stop the running turn on the active thread. |
+| `ctrl+shift+b` | `rightPanel.toggleMaximized` | `!terminalFocus && isMac` | Maximize or restore the right-hand panel on macOS. |
+| `ctrl+alt+shift+b` | `rightPanel.toggleMaximized` | `!terminalFocus && !isMac` | Maximize or restore the right-hand panel on Linux and Windows. |
+| `mod+alt+arrowup` | `composer.increaseEffort` | `!terminalFocus` | Increase reasoning effort in the composer. |
+| `mod+alt+arrowdown` | `composer.decreaseEffort` | `!terminalFocus` | Decrease reasoning effort in the composer. |
+| `ctrl+shift+r` | `script.check.run` | `!terminalFocus && isMac` | Run the active project's `check` toolbar script on macOS. |
+| `ctrl+alt+r` | `script.check.run` | `!terminalFocus && !isMac` | Run the active project's `check` toolbar script on Linux and Windows. |
+| `mod+alt+r` | `thread.regenerateTitle` | `!terminalFocus && isMac` | Regenerate the current thread's title on macOS. |
+| `ctrl+alt+g` | `thread.regenerateTitle` | `!terminalFocus && !isMac` | Regenerate the current thread's title on Linux and Windows. |
 
 Companion built-in T3 Code bindings used alongside the custom set:
 
 | Key | Command | Action |
 | --- | --- | --- |
-| `Cmd+Shift+H` | `composer.host` | Open the composer host picker. |
-| `Cmd+Shift+S` | `thread.settle` | Settle the current thread. |
-| `Cmd+Alt+A` | `theme.select` | Switch theme in the app. |
-| `Cmd+Shift+D` | `composer.dictation` | Toggle voice dictation in the composer. |
-| `Cmd+Enter` | `composer.sendBackground` / `composer.sendAlternate` | Start draft thread in background or send alternate follow-up. |
+| `mod+shift+h` | `composer.host` | Open the composer host picker. |
+| `mod+shift+m`, then `mod+1..9` | `modelPicker.toggle`, `modelPicker.jump.1..9` | Open the model picker and jump to the numbered rows in the open section. |
+| `mod+shift+s` | `thread.settle` | Settle the current thread. |
+| `mod+alt+a` | `theme.select` | Switch theme in the app. |
+| `mod+shift+d` | `composer.dictation` | Toggle voice dictation in the composer. |
+| `mod+enter` | `composer.sendBackground`, `composer.sendAlternate` | Start draft thread in background or send alternate follow-up. |
 
 ## Inside tools
 

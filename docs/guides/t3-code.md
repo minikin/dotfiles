@@ -4,7 +4,7 @@
 
 ## Theme families
 
-`t3/themes/` carries two dark families. Both keep sidebar rows free of background washes and highlight linked machines via the row machine icon, a `2px` selected-row bar, the details-card machine icon, a `1px` bottom header hairline, and the composer outline. Both also dim intermediate `work` timeline rows slightly until hovered or focused, enable `tabular-nums` in Markdown tables, outline inline code spans, and slim scrollbars to `6px`.
+Both theme families tint the selected sidebar row and the host picker. The 3px line under the chat header and the composer outline follow the selected machine, including in an unsent draft. Auto Balance uses a neutral accent until a machine is selected. Machine icons carry the host color in the sidebar and thread details. Assistant prose paragraphs, headings, blockquotes, alert callouts, and text-only lists stay capped at `72ch` while code blocks, Markdown tables, diffs, and HTML previews span the full wide column. The themes also dim idle work rows, align digits in Markdown tables, outline inline code, and brighten scrollbar thumbs.
 
 | Family | Files | Palette and host cues |
 | --- | --- | --- |
@@ -37,33 +37,34 @@ T3 Code opens theme files with `O_NOFOLLOW` and ignores symlinks, so `install.sh
 
 ## Synced settings and voice dictionary
 
-On every run, `./install.sh` reapplies the server and client preferences listed below. Edit the fragments to change which values are synced. Settings outside the fragments, such as worktree roots, provider instances, microphone selection, and favorites, keep their local values.
+On every run, `./install.sh` reapplies the server and client preferences listed below. Edit the fragments to change which values are synced. Settings outside the fragments, such as worktree roots, provider instances, and microphone selection, keep their local values, and extra local `favorites` are preserved after the five pinned models.
 
 | Fragment | Target | What it sets |
 | --- | --- | --- |
-| `t3/settings.fragment.json` | `~/.t3/userdata/settings.json` | Dark default appearance, fast worktree checkout, `onReturn` idle compaction, linked environments, `newWorktreesStartFromOrigin`, `removeAgentCreditsOnMerge`, `on-request` agent feedback, and repo-conventions PR writing instructions. |
-| `t3/client-settings.fragment.json` | `~/.t3/userdata/client-settings.json` | `JetBrainsMono Nerd Font Mono` in code blocks and terminal at size `13`, `wide` chat and HTML preview width, `0ms` panel animation, persistent composer context strip, `hideSuccessful` tool visibility, thread usage details, math rendering, proactive panels, Ukrainian and Russian translation to English, and the `14`-term technical voice dictionary (`T3`, `T3 Code`, `agy`, `Antigravity`, `jj`, `Jujutsu`, `Codex`, `justfile`, `Bats`, `Tailscale`, `Ink Meridian`, `mise`, `Rex`, `Orca`). Merged on macOS or when desktop client files exist. |
-| `t3/keybindings.fragment.json` | `~/.t3/userdata/keybindings.json` | Seven custom shortcuts. T3 loads these alongside its built-in shortcuts. |
+| `t3/settings.fragment.json` | `~/.t3/userdata/settings.json` | Dark default appearance, fast worktree checkout, `onReturn` idle compaction, linked environments, `newWorktreesStartFromOrigin`, `removeAgentCreditsOnMerge`, `continueThreadsAfterServerUpdate`, `sidebarAutoSettleOnMerge`, `7`-day `sidebarAutoSettleAfterDays`, five pinned `favorites` (`claude-opus-5-5`, `gpt-6.2-sol`, `gemini-pro-orchestrator`, `gemini-4-carbon`, `claude-sonnet-5-5`), `on-request` agent feedback, and repo-conventions PR writing instructions. |
+| `t3/client-settings.fragment.json` | `~/.t3/userdata/client-settings.json` | `JetBrainsMono Nerd Font Mono` in code blocks and terminal at size `13`, `wide` chat and HTML preview width, `0ms` panel animation, side-by-side `split` diffs with files expanded, `24-hour` timestamps, persistent composer context strip, `hideSuccessful` tool visibility, thread usage details, math rendering, proactive panels, Ukrainian and Russian translation to English, and the `14`-term technical voice dictionary (`T3`, `T3 Code`, `agy`, `Antigravity`, `jj`, `Jujutsu`, `Codex`, `justfile`, `Bats`, `Tailscale`, `Ink Meridian`, `mise`, `Rex`, `Orca`). Merged on macOS or when desktop client files exist. |
+| `t3/keybindings.fragment.json` | `~/.t3/userdata/keybindings.json` | Eleven platform-scoped entries covering seven custom shortcuts across macOS, Linux, and Windows. T3 loads these alongside its built-in shortcuts. |
 
-The installer keeps non-colliding custom voice terms and unrelated keybindings. It keeps the entire local voice dictionary if the merge would exceed 100 entries or if either dictionary contains non-ASCII terms or aliases.
+The installer keeps non-colliding custom voice terms, extra starred `favorites`, and unrelated keybindings. It keeps the entire local voice dictionary if the merge would exceed 100 entries or if either dictionary contains non-ASCII terms or aliases.
 
 ## Shortcuts
 
-Key custom and companion built-in shortcuts in T3 Code (full list in [Keybindings](../reference/keybindings.md#t3-code)).
+Custom and companion built-in shortcuts in T3 Code (full list in [Keybindings](../reference/keybindings.md#t3-code)).
 
-| Key | Action | Source |
-| --- | --- | --- |
-| `Ctrl+Alt+Shift+H` | Cycle linked host in composer | `t3/keybindings.fragment.json` |
-| `Cmd+Option+Shift+R` | Run project `check` script | `t3/keybindings.fragment.json` |
-| `Cmd+.` | Stop current thread turn | `t3/keybindings.fragment.json` |
-| `Cmd+Alt+Shift+B` | Maximize or restore right panel | `t3/keybindings.fragment.json` |
-| `Cmd+Alt+Up` / `Down` | Adjust reasoning effort | `t3/keybindings.fragment.json` |
-| `Cmd+Alt+R` | Regenerate thread title | `t3/keybindings.fragment.json` |
-| `Cmd+Shift+H` | Open composer host picker | T3 built-in |
-| `Cmd+Shift+S` | Settle active thread | T3 built-in |
-| `Cmd+Alt+A` | Select theme | T3 built-in |
-| `Cmd+Shift+D` | Toggle voice dictation | T3 built-in |
-| `Cmd+Enter` | Send draft in background or alternate follow-up | T3 built-in |
+| macOS | Linux and Windows | Action | Source |
+| --- | --- | --- | --- |
+| `Ctrl+Shift+H` | `Ctrl+Alt+H` | Cycle linked host in an unsent draft | `t3/keybindings.fragment.json` |
+| `Ctrl+Shift+R` | `Ctrl+Alt+R` | Run project `check` script | `t3/keybindings.fragment.json` |
+| `Cmd+.` | `Ctrl+.` | Stop current thread turn | `t3/keybindings.fragment.json` |
+| `Ctrl+Shift+B` | `Ctrl+Alt+Shift+B` | Maximize or restore right panel | `t3/keybindings.fragment.json` |
+| `Cmd+Alt+Up`, `Down` | `Ctrl+Alt+Up`, `Down` | Adjust reasoning effort | `t3/keybindings.fragment.json` |
+| `Cmd+Alt+R` | `Ctrl+Alt+G` | Regenerate thread title | `t3/keybindings.fragment.json` |
+| `Cmd+Shift+H` | `Ctrl+Shift+H` | Open composer host picker | T3 built-in |
+| `Cmd+Shift+M`, then `Cmd+1..9` | `Ctrl+Shift+M`, then `Ctrl+1..9` | Jump to numbered rows in the open picker section | T3 built-in |
+| `Cmd+Shift+S` | `Ctrl+Shift+S` | Settle active thread | T3 built-in |
+| `Cmd+Alt+A` | `Ctrl+Alt+A` | Select theme | T3 built-in |
+| `Cmd+Shift+D` | `Ctrl+Shift+D` | Toggle voice dictation | T3 built-in |
+| `Cmd+Enter` | `Ctrl+Enter` | Send draft in background or alternate follow-up | T3 built-in |
 
 ## Two Macs: relative vs fixed host colors
 
@@ -72,7 +73,7 @@ Pick one convention across your Macs:
 - **Relative mode (`*-primary` on both Macs)**: set `ink-meridian-primary` (or `env-local-primary`) on every Mac. Whichever Mac you sit at shows its own threads in Cyan (`#87CEE2`) or Sky (`#79C0F1`), and threads on the other Mac in Magenta (`#BDA3EC`) or Orchid (`#D4A3DF`).
 - **Fixed-machine mode (`*-primary` on Mac 1, `*-secondary` on Mac 2)**: set `ink-meridian-primary` on the first Mac and `ink-meridian-secondary` on the second Mac. Mac 1 stays Cyan and Mac 2 stays Magenta on both screens.
 
-Remote Linux VMs (`cloud`, `server`, and `linux` machine icons) render in Yellow (`#E9C78C`) or Warm Sand (`#DDAE6C`) in both modes.
+Remote Linux VMs (`cloud`, `server`, and `linux` machine icons) render in Yellow (`#E9C78C`) or Warm Sand (`#DDAE6C`) in both modes. In single-line sidebar mode, rows omit machine icons, so remote threads read the machine icon from the persistent composer context strip or the open thread details card and fall back to the secondary non-local tint only if both are hidden.
 
 ## Headless Linux server (`t3-server-setup`)
 

@@ -1187,7 +1187,15 @@ def cr(a, b):
     l1, l2 = sorted([lum(a), lum(b)], reverse=True)
     return (l1 + 0.05) / (l2 + 0.05)
 
-for p in sorted(glob.glob(os.path.join(themes_dir, "*.json"))):
+expected_hosts = {
+    "env-local-primary.json": ["#79C0F1", "#D4A3DF", "#DDAE6C"],
+    "env-local-secondary.json": ["#D4A3DF", "#79C0F1", "#DDAE6C"],
+    "env-remote.json": ["#DDAE6C", "#79C0F1", "#DDAE6C"],
+}
+paths = sorted(glob.glob(os.path.join(themes_dir, "*.json")))
+assert [os.path.basename(p) for p in paths] == sorted(expected_hosts)
+
+for p in paths:
     d = json.load(open(p))
     assert len(d["colors"]) == 61
     css = d["css"]
@@ -1217,6 +1225,20 @@ for p in sorted(glob.glob(os.path.join(themes_dir, "*.json"))):
     assert cr(c["placeholder"], c["surfaceOverlay"]) >= 4.5
     assert cr(c["accentForeground"], c["accent"]) >= 4.5
     assert cr(c["messageActionForeground"], c["messageAction"]) >= 4.5
+    assert cr(c["codeBackground"], c["canvas"]) >= 1.04
+    assert cr(c["codeForeground"], c["codeBackground"]) >= 16.0
+    assert "00000000-0000-0000-0000-000000000000:" in css
+    assert css.count("inset 0 -1px 0 0") == 3
+    host_colors = [
+        line.split(":", 1)[1].strip().rstrip(";")
+        for line in css.splitlines()
+        if line.strip().startswith("--host-color:")
+    ]
+    assert host_colors == expected_hosts[os.path.basename(p)], (p, host_colors)
+    assert "[data-thread-details-card] [data-composer-context-control]" in css
+    assert ":is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock" in css
+    for bad in ("\\", "url(", "image-set(", "src("):
+        assert bad not in css.lower(), (p, bad)
 PY
 
   # Fresh install creates ~/.t3/userdata at mode 700.

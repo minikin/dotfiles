@@ -705,3 +705,172 @@ JSON
   [[ $output == *"gh CLI not found"* ]] || false
   [[ $output != *"gh is not signed in"* ]] || false
 }
+
+@test "t3-server-setup: Linux installs stamped T3 themes, sets defaultTheme=env-remote when unset, and respects --dry-run/--check" {
+  local alt="$HOME/.t3-custom"
+  mkdir -p "$alt/userdata/themes"
+  printf '{"pid":%d,"host":"0.0.0.0","origin":"http://127.0.0.1:3773"}\n' "$$" >"$alt/userdata/server-runtime.json"
+  printf 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\n' > "$alt/userdata/environment-id"
+  ln -s "/no/such/theme.json" "$alt/userdata/themes/env-remote.json"
+
+  run_setup --dry-run --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [[ $output == *"+ install T3 themes into $alt/userdata/themes and set defaultTheme=env-remote when unset"* ]] || false
+  [ -L "$alt/userdata/themes/env-remote.json" ]
+  [ ! -e "$alt/userdata/settings.json" ]
+
+  run_setup --check --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [ -L "$alt/userdata/themes/env-remote.json" ]
+  [ ! -e "$alt/userdata/settings.json" ]
+
+  : > "$STUB_LOG"
+  run_setup --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [ ! -s "$STUB_LOG" ]
+  for id in env-local-primary env-local-secondary env-remote; do
+    [ -f "$alt/userdata/themes/$id.json" ]
+    [ ! -L "$alt/userdata/themes/$id.json" ]
+    grep -q 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee:' "$alt/userdata/themes/$id.json"
+    ! grep -q '00000000-0000-0000-0000-000000000000' "$alt/userdata/themes/$id.json" || false
+  done
+  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0)' "$alt/userdata/settings.json" >/dev/null
+
+  # Existing non-empty defaultTheme is preserved on re-run without calling t3 CLI, and re-run makes no backups.
+  printf '{"defaultTheme":"env-local-primary","linkedEnvironmentsEnabled":true}\n' > "$alt/userdata/settings.json"
+  : > "$STUB_LOG"
+  run_setup --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [ ! -s "$STUB_LOG" ]
+  jq -e '.defaultTheme == "env-local-primary" and .linkedEnvironmentsEnabled == true' "$alt/userdata/settings.json" >/dev/null
+  [ -L "$alt/userdata/themes"/env-remote.json.bak-* ]
+
+  local before_baks
+  before_baks=$(find "$alt/userdata" -name '*.bak-*' | wc -l | tr -d ' ')
+  run_setup --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [ "$(find "$alt/userdata" -name '*.bak-*' | wc -l | tr -d ' ')" -eq "$before_baks" ]
+}
+
+@test "t3-server-setup: preserves theme/settings modes and backups, skips dirs and bad settings.json, honors desktop skip and DOTFILES_DIR" {
+  local alt="$HOME/.t3-edge"
+  mkdir -p "$alt/userdata/themes/env-local-secondary.json"
+  printf '{"pid":%d,"host":"0.0.0.0","origin":"http://127.0.0.1:3773"}\n' "$$" >"$alt/userdata/server-runtime.json"
+  printf 'keep\n' > "$alt/userdata/themes/env-local-secondary.json/keep.txt"
+  printf '{"old":true}\n' > "$alt/userdata/themes/env-local-primary.json"
+  chmod 600 "$alt/userdata/themes/env-local-primary.json"
+  printf '{"other":1}\n' > "$alt/userdata/settings.json"
+  chmod 600 "$alt/userdata/settings.json"
+
+  umask 022
+  run_setup --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [[ $output == *"is a directory"* ]] || false
+  [ "$(cat "$alt/userdata/themes/env-local-secondary.json/keep.txt")" = "keep" ]
+  [ "$("$TEST_BIN/python3" -c 'import os,sys; print(format(os.stat(sys.argv[1]).st_mode & 0o777, "03o"))' "$alt/userdata/themes/env-local-primary.json")" = "600" ]
+  [ "$("$TEST_BIN/python3" -c 'import os,sys; print(format(os.stat(sys.argv[1]).st_mode & 0o777, "03o"))' "$alt/userdata/themes/env-remote.json")" = "644" ]
+  [ "$("$TEST_BIN/python3" -c 'import os,sys; print(format(os.stat(sys.argv[1]).st_mode & 0o777, "03o"))' "$alt/userdata/settings.json")" = "600" ]
+  jq -e '.defaultTheme == "env-remote" and .other == 1' "$alt/userdata/settings.json" >/dev/null
+  [ -f "$alt/userdata/themes"/env-local-primary.json.bak-* ]
+  [ -f "$alt/userdata"/settings.json.bak-* ]
+  [ "$("$TEST_BIN/python3" -c 'import glob,os,sys; p=glob.glob(sys.argv[1])[0]; print(format(os.stat(p).st_mode & 0o777, "03o"))' "$alt/userdata/themes/env-local-primary.json.bak-*")" = "600" ]
+  [ "$("$TEST_BIN/python3" -c 'import glob,os,sys; p=glob.glob(sys.argv[1])[0]; print(format(os.stat(p).st_mode & 0o777, "03o"))' "$alt/userdata/settings.json.bak-*")" = "600" ]
+
+  # FIFO, symlink, directory, and non-object JSON at settings.json warn and skip without hanging.
+  rm -f "$alt/userdata/settings.json"
+  "$TEST_BIN/python3" -c 'import os,sys; os.mkfifo(sys.argv[1])' "$alt/userdata/settings.json"
+  PATH="$STUBS:$TEST_BIN" STATE="$STATE" STUB_LOG="$STUB_LOG" \
+    run "$TEST_BIN/python3" -c '
+import subprocess, sys
+p = subprocess.run([sys.argv[1], "--base-dir", sys.argv[2]], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
+' "$REPO_ROOT/bin/t3-server-setup" "$alt"
+  [ "$status" -eq 0 ]
+  [[ $output == *"not a regular file"* ]] || false
+  [ -p "$alt/userdata/settings.json" ]
+
+  rm -f "$alt/userdata/settings.json"
+  printf '{"defaultTheme":"iris"}\n' > "$BATS_TEST_TMPDIR/real-s.json"
+  ln -s "$BATS_TEST_TMPDIR/real-s.json" "$alt/userdata/settings.json"
+  run_setup --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [[ $output == *"not a regular file"* ]] || false
+  [ -L "$alt/userdata/settings.json" ]
+
+  rm -f "$alt/userdata/settings.json"
+  mkdir -p "$alt/userdata/settings.json"
+  run_setup --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [[ $output == *"not a regular file"* ]] || false
+  [ -d "$alt/userdata/settings.json" ]
+
+  rmdir "$alt/userdata/settings.json"
+  printf '[]\n' > "$alt/userdata/settings.json"
+  run_setup --base-dir="$alt"
+  [ "$status" -eq 0 ]
+  [[ $output == *"not a JSON object"* ]] || false
+  [ "$(cat "$alt/userdata/settings.json")" = '[]' ]
+
+  # Multi-hop symlink entrypoint resolves DOTFILES_REPO via readlink without DOTFILES_DIR.
+  local hop_repo="$BATS_TEST_TMPDIR/hop-repo" hop_bin="$BATS_TEST_TMPDIR/hop-bin"
+  mkdir -p "$hop_repo/bin" "$hop_repo/t3/themes" "$hop_bin"
+  cp "$REPO_ROOT/bin/t3-server-setup" "$hop_repo/bin/t3-server-setup"
+  printf '{"version":1,"name":"Hop","appearance":"dark","canvas":"#111111","accent":"#222222","colors":{},"css":"00000000-0000-0000-0000-000000000000:"}\n' > "$hop_repo/t3/themes/env-remote.json"
+  ln -s "$hop_repo/bin/t3-server-setup" "$hop_bin/step1"
+  ln -s "$hop_bin/step1" "$hop_bin/step2"
+  ln -sf "$(command -v readlink)" "$STUBS/readlink"
+  local hop_alt="$HOME/.t3-hop"
+  mkdir -p "$hop_alt/userdata"
+  printf '{"pid":%d,"host":"0.0.0.0","origin":"http://127.0.0.1:3773"}\n' "$$" >"$hop_alt/userdata/server-runtime.json"
+  PATH="$STUBS:$TEST_BIN" STATE="$STATE" STUB_LOG="$STUB_LOG" \
+    run "$hop_bin/step2" --base-dir="$hop_alt" </dev/null
+  [ "$status" -eq 0 ]
+  [ -f "$hop_alt/userdata/themes/env-remote.json" ]
+  rm -f "$STUBS/readlink"
+
+  # Desktop-owned T3_HOME skips theme installation, even if t3 status reports an installed service.
+  local desk="$HOME/.t3-desktop"
+  mkdir -p "$desk/userdata"
+  printf '{"pid":%d,"host":"0.0.0.0","origin":"http://127.0.0.1:3773"}\n' "$$" >"$desk/userdata/server-runtime.json"
+  echo '{}' > "$desk/userdata/desktop-settings.json"
+  echo '{"service":{"supported":true,"installed":false,"installedVersion":null},"lan":{"enabled":false}}' >"$STATE/t3-status.json"
+  run_setup --base-dir="$desk"
+  [ "$status" -eq 0 ]
+  [[ $output == *"desktop-settings.json"* ]] || false
+  [ ! -e "$desk/userdata/themes" ]
+
+  echo '{"service":{"supported":true,"installed":true,"installedVersion":"0.1.13"},"lan":{"enabled":false}}' >"$STATE/t3-status.json"
+  run_setup --base-dir="$desk"
+  [ "$status" -eq 0 ]
+  [ ! -e "$desk/userdata/themes" ]
+
+  # Directory at themes/env-remote.json prevents setting defaultTheme=env-remote in unset settings.json.
+  local blocked="$HOME/.t3-blocked"
+  mkdir -p "$blocked/userdata/themes/env-remote.json"
+  printf '{"pid":%d,"host":"0.0.0.0","origin":"http://127.0.0.1:3773"}\n' "$$" >"$blocked/userdata/server-runtime.json"
+  run_setup --base-dir="$blocked"
+  [ "$status" -eq 0 ]
+  [[ $output == *"skip defaultTheme=env-remote"* ]] || false
+  [ ! -e "$blocked/userdata/settings.json" ]
+
+  # DOTFILES_DIR overrides repo resolution, re-stamps once environment-id appears, and missing themes prints a note.
+  local custom_repo="$BATS_TEST_TMPDIR/custom-dotfiles"
+  mkdir -p "$custom_repo/t3/themes"
+  printf '{"version":1,"name":"Custom","appearance":"dark","canvas":"#111111","accent":"#222222","colors":{},"css":"00000000-0000-0000-0000-000000000000:"}\n' > "$custom_repo/t3/themes/env-remote.json"
+  local fresh="$HOME/.t3-fresh"
+  mkdir -p "$fresh"
+  DOTFILES_DIR="$custom_repo" run_setup --base-dir="$fresh"
+  [ "$status" -eq 0 ]
+  [ -f "$fresh/userdata/themes/env-remote.json" ]
+  [[ $output == *"not found yet"* ]] || false
+  grep -q '00000000-0000-0000-0000-000000000000:' "$fresh/userdata/themes/env-remote.json"
+  [ "$("$TEST_BIN/python3" -c 'import os,sys; print(format(os.stat(sys.argv[1]).st_mode & 0o777, "03o"))' "$fresh/userdata")" = "700" ]
+  printf '  99999999-aaaa-bbbb-cccc-dddddddddddd  \n' > "$fresh/userdata/environment-id"
+  DOTFILES_DIR="$custom_repo" run_setup --base-dir="$fresh"
+  [ "$status" -eq 0 ]
+  grep -q '99999999-aaaa-bbbb-cccc-dddddddddddd:' "$fresh/userdata/themes/env-remote.json"
+  ! grep -q '00000000-0000-0000-0000-000000000000' "$fresh/userdata/themes/env-remote.json" || false
+  DOTFILES_DIR="$BATS_TEST_TMPDIR/no-such-repo" run_setup --base-dir="$fresh"
+  [ "$status" -eq 0 ]
+  [[ $output == *"skip T3 themes"* ]] || false
+}

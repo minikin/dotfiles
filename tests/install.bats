@@ -1081,3 +1081,260 @@ EOF
   [[ $output != *"OpenInTerminal"* ]] || false
   [ ! -e "$BATS_TEST_TMPDIR/oit-calls" ]
 }
+
+@test "install: T3 themes install as regular files, replace symlinks, stamp environment-id, and stay idempotent" {
+  local tdir="$HOME/.t3/userdata/themes"
+  mkdir -p "$tdir"
+  printf '{"old":true}\n' > "$BATS_TEST_TMPDIR/old-remote.json"
+  ln -s "$BATS_TEST_TMPDIR/old-remote.json" "$tdir/env-remote.json"
+  ln -s "/no/such/theme.json" "$tdir/env-local-primary.json"
+
+  before_home=$(home_listing)
+  run_install --dry-run
+  [ "$status" -eq 0 ]
+  [ "$(home_listing)" = "$before_home" ]
+  [[ $output == *"+ mv $tdir/env-remote.json $tdir/env-remote.json.bak-"* ]] || false
+  [[ $output == *"+ write $tdir/env-local-secondary.json"* ]] || false
+
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  for id in env-local-primary env-local-secondary env-remote; do
+    [ -f "$tdir/$id.json" ]
+    [ ! -L "$tdir/$id.json" ]
+    jq -e '.version == 1 and .appearance == "dark" and (.colors | length == 61)' "$tdir/$id.json" >/dev/null
+    grep -q '00000000-0000-0000-0000-000000000000:' "$tdir/$id.json"
+  done
+  [ -L "$tdir"/env-remote.json.bak-* ]
+  [ -L "$tdir"/env-local-primary.json.bak-* ]
+  [ "$(cat "$BATS_TEST_TMPDIR/old-remote.json")" = '{"old":true}' ]
+  # macOS does not touch settings.json when DOTFILES_T3_THEME is unset.
+  [ ! -e "$HOME/.t3/userdata/settings.json" ]
+
+  # Stamping local environment-id replaces the placeholder across all 3 files once, then idempotent.
+  printf '11111111-2222-3333-4444-555555555555\n' > "$HOME/.t3/userdata/environment-id"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  for id in env-local-primary env-local-secondary env-remote; do
+    grep -q '11111111-2222-3333-4444-555555555555:' "$tdir/$id.json"
+    ! grep -q '00000000-0000-0000-0000-000000000000' "$tdir/$id.json" || false
+  done
+
+  before_backups=$(count_backups)
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ "$(count_backups)" -eq "$before_backups" ]
+  [[ $output == *"$tdir/env-local-primary.json (unchanged)"* ]] || false
+}
+
+@test "install: Linux sets defaultTheme=env-remote when unset, preserves existing, and honors DOTFILES_T3_THEME" {
+  local sfile="$HOME/.t3/userdata/settings.json"
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0)' "$sfile" >/dev/null
+
+  local first_ts before_backups
+  first_ts=$(jq -r '.defaultThemeSetAt' "$sfile")
+  before_backups=$(count_backups)
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  [ "$(count_backups)" -eq "$before_backups" ]
+  [ "$(jq -r '.defaultThemeSetAt' "$sfile")" = "$first_ts" ]
+  [[ $output == *"$sfile (unchanged)"* ]] || false
+
+  # Existing non-empty defaultTheme on Linux stays untouched.
+  printf '{"defaultTheme":"env-local-secondary","linkedEnvironmentsEnabled":true}\n' > "$sfile"
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  jq -e '.defaultTheme == "env-local-secondary" and .linkedEnvironmentsEnabled == true' "$sfile" >/dev/null
+
+  # Explicit DOTFILES_T3_THEME overrides defaultTheme on macOS and stays idempotent.
+  DOTFILES_OS=darwin24 DOTFILES_T3_THEME=env-local-primary run_install
+  [ "$status" -eq 0 ]
+  jq -e '.defaultTheme == "env-local-primary" and .linkedEnvironmentsEnabled == true' "$sfile" >/dev/null
+
+  before_backups=$(count_backups)
+  DOTFILES_OS=darwin24 DOTFILES_T3_THEME=env-local-primary run_install
+  [ "$status" -eq 0 ]
+  [ "$(count_backups)" -eq "$before_backups" ]
+  [[ $output == *"$sfile (unchanged)"* ]] || false
+}
+
+@test "install: rejects invalid DOTFILES_T3_THEME and leaves invalid T3 settings.json untouched" {
+  before_home=$(home_listing)
+  DOTFILES_T3_THEME=no-such-theme run_install
+  [ "$status" -eq 2 ]
+  [[ $output == *"unknown DOTFILES_T3_THEME: no-such-theme"* ]] || false
+  [ "$(home_listing)" = "$before_home" ]
+
+  mkdir -p "$HOME/.t3/userdata"
+  printf '{ bad json' > "$HOME/.t3/userdata/settings.json"
+  DOTFILES_T3_THEME=env-local-primary run_install
+  [ "$status" -eq 1 ]
+  [[ $output == *"T3 settings merge failed"* ]] || false
+  [ "$(cat "$HOME/.t3/userdata/settings.json")" = '{ bad json' ]
+}
+
+@test "install: T3 themes have no nested :has(), preserve 0600 modes, replace dirs, handle backup collisions, and ignore bad environment-id" {
+  python3 - "$DOTFILES/t3/themes" <<'PY'
+import glob, json, os, sys
+themes_dir = sys.argv[1]
+def lum(h):
+    h = h.lstrip("#")
+    rgb = [int(h[i:i+2], 16) / 255.0 for i in (0, 2, 4)]
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+def cr(a, b):
+    l1, l2 = sorted([lum(a), lum(b)], reverse=True)
+    return (l1 + 0.05) / (l2 + 0.05)
+
+for p in sorted(glob.glob(os.path.join(themes_dir, "*.json"))):
+    d = json.load(open(p))
+    assert len(d["colors"]) == 61
+    css = d["css"]
+    i = 0
+    while True:
+        idx = css.find(":has(", i)
+        if idx == -1:
+            break
+        depth, j, in_str = 1, idx + 5, None
+        while j < len(css) and depth > 0:
+            ch = css[j]
+            if in_str:
+                if ch == "\\" and j + 1 < len(css):
+                    j += 2; continue
+                if ch == in_str: in_str = None
+            else:
+                if ch in ('"', "'"): in_str = ch
+                elif ch == "(": depth += 1
+                elif ch == ")": depth -= 1
+            j += 1
+        assert depth == 0
+        assert ":has(" not in css[idx + 5 : j - 1], f"nested :has() in {p}"
+        i = j
+    c = d["colors"]
+    assert cr(c["text"], c["canvas"]) >= 7.0
+    assert cr(c["textMuted"], c["surfaceOverlay"]) >= 4.5
+    assert cr(c["placeholder"], c["surfaceOverlay"]) >= 4.5
+    assert cr(c["accentForeground"], c["accent"]) >= 4.5
+    assert cr(c["messageActionForeground"], c["messageAction"]) >= 4.5
+PY
+
+  # Fresh install creates ~/.t3/userdata at mode 700.
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ "$(file_mode "$HOME/.t3/userdata")" = "700" ]
+
+  local tdir="$HOME/.t3/userdata/themes"
+  rm -rf "$tdir"
+  mkdir -p "$tdir/env-local-secondary.json"
+  printf 'keep\n' > "$tdir/env-local-secondary.json/old.txt"
+  printf '{"old":true}\n' > "$tdir/env-local-primary.json"
+  chmod 600 "$tdir/env-local-primary.json"
+
+  # Symlinked or invalid environment-id must be ignored so the placeholder remains intact.
+  printf '22222222-3333-4444-5555-666666666666\n' > "$BATS_TEST_TMPDIR/env-id-real"
+  ln -sf "$BATS_TEST_TMPDIR/env-id-real" "$HOME/.t3/userdata/environment-id"
+  # Fixed date stub guarantees deterministic same-second backup collision testing.
+  printf '#!/bin/sh\necho 20261201-120000\n' > "$BATS_TEST_TMPDIR/bin/date"
+  chmod +x "$BATS_TEST_TMPDIR/bin/date"
+
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ "$(file_mode "$tdir/env-local-primary.json")" = "600" ]
+  [ -f "$tdir/env-local-primary.json.bak-20261201-120000" ]
+  [ "$(file_mode "$tdir/env-local-primary.json.bak-20261201-120000")" = "600" ]
+  [ -f "$tdir/env-local-secondary.json" ]
+  [ ! -d "$tdir/env-local-secondary.json" ]
+  [ "$(cat "$tdir/env-local-secondary.json.bak-20261201-120000/old.txt")" = "keep" ]
+  grep -q '00000000-0000-0000-0000-000000000000:' "$tdir/env-local-primary.json"
+
+  # Regular malformed and internal-whitespace UUIDs must not stamp the themes.
+  rm -f "$HOME/.t3/userdata/environment-id"
+  printf 'not-a-uuid\n' > "$HOME/.t3/userdata/environment-id"
+  printf '{"old":2}\n' > "$tdir/env-local-primary.json"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  [ -f "$tdir/env-local-primary.json.bak-20261201-120000.1" ]
+  [ "$(cat "$tdir/env-local-primary.json.bak-20261201-120000")" = '{"old":true}' ]
+  [ "$(cat "$tdir/env-local-primary.json.bak-20261201-120000.1")" = '{"old":2}' ]
+  grep -q '00000000-0000-0000-0000-000000000000:' "$tdir/env-local-primary.json"
+
+  printf '11111111-2222 3333-4444-555555555555\n' > "$HOME/.t3/userdata/environment-id"
+  DOTFILES_OS=darwin24 run_install
+  [ "$status" -eq 0 ]
+  grep -q '00000000-0000-0000-0000-000000000000:' "$tdir/env-local-primary.json"
+}
+
+@test "install: Linux implicit defaultTheme skips FIFO, dir, symlink, and lenient settings.json while explicit DOTFILES_T3_THEME rejects them" {
+  local sfile="$HOME/.t3/userdata/settings.json"
+
+  DOTFILES_OS=linux-gnu run_install --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *"+ merge defaultTheme=env-remote into $sfile (when unset)"* ]] || false
+
+  mkdir -p "$HOME/.t3/userdata"
+  python3 -c 'import os,sys; os.mkfifo(sys.argv[1])' "$sfile"
+  DOTFILES_OS=linux-gnu run python3 -c '
+import subprocess, sys
+p = subprocess.run([sys.argv[1]], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
+' "$DOTFILES/install.sh"
+  [ "$status" -eq 0 ]
+  [[ $output == *"not a regular file"* ]] || false
+  [ -p "$sfile" ]
+
+  DOTFILES_OS=linux-gnu DOTFILES_T3_THEME=env-local-primary run python3 -c '
+import subprocess, sys
+p = subprocess.run([sys.argv[1]], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
+sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
+' "$DOTFILES/install.sh"
+  [ "$status" -eq 1 ]
+  [[ $output == *"T3 settings merge failed"* ]] || false
+  [ -p "$sfile" ]
+
+  rm -f "$sfile"
+  mkdir -p "$sfile"
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"not a regular file"* ]] || false
+  [ -d "$sfile" ]
+  [ -z "$(ls -A "$sfile")" ]
+
+  DOTFILES_OS=linux-gnu DOTFILES_T3_THEME=env-local-primary run_install
+  [ "$status" -eq 1 ]
+  [[ $output == *"T3 settings merge failed"* ]] || false
+  [ -d "$sfile" ]
+  [ -z "$(ls -A "$sfile")" ]
+
+  rmdir "$sfile"
+  printf '// comment\n{"defaultTheme":"iris",}\n' > "$BATS_TEST_TMPDIR/real-settings.json"
+  ln -s "$BATS_TEST_TMPDIR/real-settings.json" "$sfile"
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"not a regular file"* ]] || false
+  [ -L "$sfile" ]
+
+  rm -f "$sfile"
+  cp "$BATS_TEST_TMPDIR/real-settings.json" "$sfile"
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"not a valid JSON object, leaving untouched"* ]] || false
+  [[ $(cat "$sfile") == *"// comment"* ]] || false
+
+  # Linux skips implicit defaultTheme on desktop-owned userdata, and warns/skips obstructed themes dir.
+  rm -f "$sfile"
+  echo '{}' > "$HOME/.t3/userdata/desktop-settings.json"
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  [ ! -e "$sfile" ]
+
+  rm -rf "$HOME/.t3/userdata/themes"
+  printf 'blocker\n' > "$HOME/.t3/userdata/themes"
+  DOTFILES_OS=linux-gnu run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"is not a directory"* ]] || false
+  [ -f "$HOME/.t3/userdata/themes" ]
+  DOTFILES_T3_THEME=env-local-primary run_install
+  [ "$status" -eq 1 ]
+  [[ $output == *"is not a directory"* ]] || false
+}

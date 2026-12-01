@@ -28,8 +28,32 @@ OS=${DOTFILES_OS:-$OSTYPE}
 if [[ $OS != darwin* ]] && (( SHOTTR )); then
   echo "skip --shottr: macOS only"; SHOTTR=0
 fi
+T3_THEME=${DOTFILES_T3_THEME:-}
+if [[ -n $T3_THEME ]]; then
+  case $T3_THEME in
+    t3-code|t3-chat|grove|ocean|ember|iris) ;;
+    *)
+      if [[ $T3_THEME =~ ^[a-z0-9][a-z0-9-]{0,47}$ && -f $REPO/t3/themes/$T3_THEME.json ]]; then
+        :
+      else
+        echo "!! unknown DOTFILES_T3_THEME: $T3_THEME (expected env-local-primary, env-local-secondary, env-remote, or a built-in T3 theme)" >&2
+        exit 2
+      fi
+      ;;
+  esac
+fi
 
 run() { echo "+ $*"; (( DRY )) || "$@"; }
+
+backup_path() {
+  local base="$1.bak-$STAMP"
+  local cand=$base n=1
+  while [[ -e $cand || -L $cand ]]; do
+    cand="$base.$n"
+    n=$((n + 1))
+  done
+  printf '%s\n' "$cand"
+}
 
 link() {  # link <repo-relative src> <dest>
   local src=$REPO/$1 dest=$2
@@ -83,9 +107,11 @@ replace_if_changed() {
   if [[ -f $file ]] && jq -e --slurpfile n "$tmp" '. == $n[0]' "$file" >/dev/null 2>&1; then
     rm -f "$tmp"; echo "ok   $file (unchanged)"
   elif [[ -f $file ]]; then
-    cp "$file" "$file.bak-$STAMP"
+    local bak
+    bak=$(backup_path "$file")
+    cp "$file" "$bak"
     mv "$tmp" "$file"
-    echo "ok   $file updated (backup: $file.bak-$STAMP)"
+    echo "ok   $file updated (backup: $bak)"
   else
     mv "$tmp" "$file"
     echo "ok   $file created"
@@ -282,6 +308,152 @@ if [[ -d $T3_AGY_DIR ]]; then
       link_t3_config "$AGY_CONFIG/plugins.json" "$prof/config/plugins.json"
     fi
   done
+fi
+
+install_t3_theme() {
+  local src=$1 dest=$2 env_id=$3 tmp mode bak
+  bak=$(backup_path "$dest")
+  if (( DRY )); then
+    if [[ -L $dest || -d $dest ]]; then
+      echo "+ mv $dest $bak"
+      echo "+ write $dest"
+    elif [[ ! -e $dest ]]; then
+      echo "+ write $dest"
+    elif [[ -f $dest ]]; then
+      if [[ -n $env_id ]]; then
+        if sed "s/00000000-0000-0000-0000-000000000000/$env_id/g" "$src" | cmp -s "$dest" - 2>/dev/null; then
+          echo "ok   $dest (unchanged)"
+        else
+          echo "+ update $dest (backup: $bak)"
+        fi
+      elif cmp -s "$dest" "$src" 2>/dev/null; then
+        echo "ok   $dest (unchanged)"
+      else
+        echo "+ update $dest (backup: $bak)"
+      fi
+    else
+      echo "+ mv $dest $bak"
+      echo "+ write $dest"
+    fi
+    return
+  fi
+
+  [[ -e $HOME/.t3/userdata || -L $HOME/.t3/userdata ]] || { mkdir -p "$HOME/.t3" && mkdir -m 700 "$HOME/.t3/userdata"; }
+  mkdir -p "${dest%/*}"
+  tmp=$(merge_tmp "$dest")
+  if [[ -n $env_id ]]; then
+    sed "s/00000000-0000-0000-0000-000000000000/$env_id/g" "$src" > "$tmp"
+  else
+    cat "$src" > "$tmp"
+  fi
+  # T3 opens theme JSON files with O_NOFOLLOW, so install regular copies instead of symlinks.
+  if [[ -L $dest || -d $dest ]]; then
+    chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$tmp"
+    mv "$dest" "$bak"
+    mv "$tmp" "$dest"
+    echo "ok   $dest created (backup: $bak)"
+  elif [[ -f $dest ]]; then
+    mode=$(stat -f %Lp "$dest" 2>/dev/null) || mode=$(stat -c %a "$dest" 2>/dev/null) ||
+      { rm -f "$tmp"; echo "cannot read the mode of $dest; it is untouched" >&2; exit 1; }
+    chmod "$mode" "$tmp"
+    if cmp -s "$dest" "$tmp"; then
+      rm -f "$tmp"
+      echo "ok   $dest (unchanged)"
+    else
+      cp "$dest" "$bak"
+      chmod "$mode" "$bak"
+      mv "$tmp" "$dest"
+      echo "ok   $dest updated (backup: $bak)"
+    fi
+  elif [[ -e $dest ]]; then
+    chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$tmp"
+    mv "$dest" "$bak"
+    mv "$tmp" "$dest"
+    echo "ok   $dest created (backup: $bak)"
+  else
+    chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$tmp"
+    mv "$tmp" "$dest"
+    echo "ok   $dest created"
+  fi
+}
+
+echo "== T3 Code themes"
+t3_obstructed=''
+for t3_p in "$HOME/.t3" "$HOME/.t3/userdata" "$HOME/.t3/userdata/themes"; do
+  if [[ ( -e $t3_p || -L $t3_p ) && ! -d $t3_p ]]; then
+    t3_obstructed=$t3_p
+    break
+  fi
+done
+if [[ -n $t3_obstructed ]]; then
+  echo "warn skip T3 themes: $t3_obstructed is not a directory" >&2
+  [[ -n $T3_THEME ]] && exit 1
+else
+  t3_env_id=''
+  t3_env_file=$HOME/.t3/userdata/environment-id
+  if [[ -f $t3_env_file && ! -L $t3_env_file ]]; then
+    t3_env_id=$(head -c 128 "$t3_env_file" 2>/dev/null | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' || true)
+    [[ $t3_env_id =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || t3_env_id=''
+  fi
+  for theme_src in "$REPO"/t3/themes/*.json; do
+    [[ -f $theme_src ]] || continue
+    install_t3_theme "$theme_src" "$HOME/.t3/userdata/themes/${theme_src##*/}" "$t3_env_id"
+  done
+  if (( ! DRY )) && [[ -z $t3_env_id ]]; then
+    echo "note $t3_env_file not found yet (re-run ./install.sh after starting T3 Code once to stamp local host ID)"
+  fi
+  want_t3_theme=$T3_THEME
+  t3_only_if_unset=0
+  if [[ -z $want_t3_theme && $OS != darwin* ]] &&
+     [[ ! -e $HOME/.t3/userdata/desktop-settings.json && ! -L $HOME/.t3/userdata/desktop-settings.json ]]; then
+    want_t3_theme='env-remote'
+    t3_only_if_unset=1
+  fi
+  if [[ -n $want_t3_theme ]]; then
+    T3_SETTINGS=$HOME/.t3/userdata/settings.json
+    if (( DRY )); then
+      if (( t3_only_if_unset )); then
+        echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS (when unset)"
+      else
+        echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS"
+      fi
+    elif [[ ( -e $T3_SETTINGS || -L $T3_SETTINGS ) && ( ! -f $T3_SETTINGS || -L $T3_SETTINGS ) ]]; then
+      if (( t3_only_if_unset )); then
+        echo "warn skip $T3_SETTINGS: not a regular file" >&2
+      else
+        echo "T3 settings merge failed: $T3_SETTINGS is not a regular file" >&2
+        exit 1
+      fi
+    else
+      command -v jq >/dev/null || { echo "jq is required — run: brew bundle" >&2; exit 1; }
+      [[ -e ${T3_SETTINGS%/*} || -L ${T3_SETTINGS%/*} ]] || { mkdir -p "$HOME/.t3" && mkdir -m 700 "${T3_SETTINGS%/*}"; }
+      mkdir -p "${T3_SETTINGS%/*}"
+      tmp=$(merge_tmp "$T3_SETTINGS")
+      t3_jq_src=(--argjson cur '[]')
+      [[ -f $T3_SETTINGS ]] && t3_jq_src=(--slurpfile cur "$T3_SETTINGS")
+      if jq -n "${t3_jq_src[@]}" \
+            --arg theme "$want_t3_theme" \
+            --argjson only_unset "$t3_only_if_unset" '
+        if ($cur | length) == 0 then {}
+        elif ($cur | length) == 1 and ($cur[0] | type) == "object" then $cur[0]
+        else error("settings.json is not a JSON object")
+        end
+        | if $only_unset == 1 and ((.defaultTheme | type) == "string") and ((.defaultTheme | length) > 0) then .
+          elif (.defaultTheme // "") == $theme then .
+          else . + {defaultTheme: $theme, defaultThemeSetAt: (now | todateiso8601)}
+          end
+      ' > "$tmp" 2>/dev/null; then
+        replace_if_changed "$T3_SETTINGS" "$tmp"
+      elif (( t3_only_if_unset )); then
+        rm -f "$tmp"
+        echo "warn skip $T3_SETTINGS: not a valid JSON object, leaving untouched" >&2
+      else
+        rm -f "$tmp"
+        echo "T3 settings merge failed: $T3_SETTINGS untouched" >&2
+        exit 1
+      fi
+    fi
+  fi
 fi
 
 echo "== Rex orchestrator skill for agy (the source Claude's skill links to)"

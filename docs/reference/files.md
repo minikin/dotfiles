@@ -42,7 +42,7 @@ file edits the repo. `just drift` reports the state of each linked file.
 | `claude/session-context.sh`     | linked: `~/.claude/session-context.sh`      | `SessionStart` hook: tells the agent its repo, workspace and root, and titles an untitled workspace session `<repo>/<workspace>`. See [Claude Code](../guides/claude-code.md#session-context). |
 | `claude/where.sh`               | linked: `~/.claude/where.sh`                | Repo, workspace, root and colour of a directory, for the status line, the hooks, the zsh title and tint, and starship. See [Claude Code](../guides/claude-code.md#where-an-agent-works). |
 | `claude/settings.fragment.json` | merged into `~/.claude/settings.json`       | Allow list of read-only jj commands, deny `jj *--tool*` and `jj *--config*`, `env.JJ_EDITOR = "false"`, `statusLine`, `preferredNotifChannel = "notifications_disabled"`, the Bash `sandbox` settings with auto-allow and generic registry domains, left off until you turn it on, and `hooks` for `Notification`, `Stop` and `PreToolUse`. |
-| `t3/themes/` (`env-local-primary.json`, `env-local-secondary.json`, `env-remote.json`) | copied as regular files: `~/.t3/userdata/themes/` | Neutral dark T3 Code themes refining stock `t3-code` with stepped surfaces, icon-only sidebar host cues, 2px selected-row bars, host-tinted details-card icons, and a 1px bottom header hairline. `install.sh` stamps `00000000-0000-0000-0000-000000000000` with the local `~/.t3/userdata/environment-id` when present. |
+| `t3/themes/` (`env-local-primary.json`, `env-local-secondary.json`, `env-remote.json`, `ink-meridian-primary.json`, `ink-meridian-secondary.json`, `ink-meridian-remote.json`) | copied as regular files: `~/.t3/userdata/themes/` | Two dark T3 Code families (**T3 Native** on `#0A0A0A` and Rex-matched **Ink Meridian** on `#101623`) with icon-only sidebar host cues, 2px selected-row bars, host-tinted details-card icons, and a 1px bottom header hairline. `install.sh` stamps `00000000-0000-0000-0000-000000000000` with the local `~/.t3/userdata/environment-id` when present. See [T3 Code](../guides/t3-code.md). |
 
 ## Files install.sh writes outside the repo
 
@@ -122,7 +122,7 @@ These stay in the repo and are not installed.
 | `SETUP_PROMPT.md`      | A prompt to paste into Claude Code to install and verify the setup. |
 | `docs/SUMMARY.md`      | Table of contents for the docs.                                    |
 | `docs/introduction.md`, `docs/install.md`, `docs/getting-started.md`, `docs/troubleshooting.md` | First reading.          |
-| `docs/guides/`         | Task guides: parallel agents, review and landing, identity, infra, macOS apps, project tools, saved workflows, Claude Code, updating, a day with parallel agents. |
+| `docs/guides/`         | Task guides: parallel agents, review and landing, identity, infra, macOS apps, project tools, saved workflows, Claude Code, T3 Code, updating, a day with parallel agents. |
 | `docs/reference/`      | This section, including [applications](applications.md) for Homebrew casks, Mac App Store and manual installers. |
 | `docs/explanation/`    | Why the setup is built this way.                                   |
 | `CHANGELOG.md`         | Changes, Keep a Changelog format.                                  |

@@ -245,26 +245,28 @@ a non-empty profile `hooks.json` disables T3's Antigravity text generation.
 ### `~/.t3/userdata/themes` and `settings.json`
 
 T3 Code opens theme JSON files with `O_NOFOLLOW` and ignores symlinked themes,
-so `install.sh` writes regular files for `env-local-primary.json`,
-`env-local-secondary.json`, and `env-remote.json` under
-`~/.t3/userdata/themes/`. Any existing symlink or directory at a theme path is
-moved to `<dest>.bak-<stamp>` first, and regular files whose content differs are
-copied to `<dest>.bak-<stamp>` before updating while preserving permissions. When
-`~/.t3/userdata/environment-id` is a regular file containing a UUID, `install.sh`
-replaces `00000000-0000-0000-0000-000000000000` in the installed copies so
-sidebar thread rows, details cards, and headers track the local host. Before T3's first launch,
-that file does not exist yet, so `install.sh` prints a note to re-run once T3
-starts. If `~/.t3`, `~/.t3/userdata`, or `~/.t3/userdata/themes` exists as a
-non-directory, `install.sh` warns and skips the themes step (exiting `1` only
-when `DOTFILES_T3_THEME` is set).
+so `install.sh` writes regular files for both dark families under
+`~/.t3/userdata/themes/` (`env-local-primary.json`, `env-local-secondary.json`,
+`env-remote.json`, `ink-meridian-primary.json`, `ink-meridian-secondary.json`,
+and `ink-meridian-remote.json`). Any existing symlink or directory at a theme
+path is moved to `<dest>.bak-<stamp>` first, and regular files whose content
+differs are copied to `<dest>.bak-<stamp>` before updating while preserving
+permissions. When `~/.t3/userdata/environment-id` is a regular file containing a
+UUID, `install.sh` replaces `00000000-0000-0000-0000-000000000000` in the
+installed copies so sidebar thread rows, details cards, and headers track the
+local host. Before T3's first launch, that file does not exist yet, so
+`install.sh` prints a note to re-run once T3 starts. If `~/.t3`,
+`~/.t3/userdata`, or `~/.t3/userdata/themes` exists as a non-directory,
+`install.sh` warns and skips the themes step (exiting `1` only when
+`DOTFILES_T3_THEME` is set). See [T3 Code](../guides/t3-code.md) for theme switching
+and two-Mac setups.
 
 `~/.t3/userdata/settings.json` is updated with `defaultTheme` and
 `defaultThemeSetAt` only when `DOTFILES_T3_THEME` is set, or on Linux when
 `defaultTheme` is missing or empty and `desktop-settings.json` is absent
 (defaulting to `env-remote`). On macOS with `DOTFILES_T3_THEME` unset,
-`install.sh` leaves `settings.json` untouched so you
-can choose between `env-local-primary` and `env-local-secondary` via
-`t3 theme set` or Settings, Appearance. When `DOTFILES_T3_THEME` is set, a
+`install.sh` leaves `settings.json` untouched so you can choose a local theme
+(`env-local-*` or `ink-meridian-*`) via `t3 theme set` or Settings, Appearance. When `DOTFILES_T3_THEME` is set, a
 non-regular, invalid, or non-object `~/.t3/userdata/settings.json` leaves the
 path untouched, prints `T3 settings merge failed`, and exits `1`, whereas the
 implicit Linux `env-remote` default warns and skips non-regular or

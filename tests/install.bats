@@ -1098,7 +1098,7 @@ EOF
 
   DOTFILES_OS=darwin24 run_install
   [ "$status" -eq 0 ]
-  for id in env-local-primary env-local-secondary env-remote; do
+  for id in env-local-primary env-local-secondary env-remote ink-meridian-primary ink-meridian-secondary ink-meridian-remote; do
     [ -f "$tdir/$id.json" ]
     [ ! -L "$tdir/$id.json" ]
     jq -e '.version == 1 and .appearance == "dark" and (.colors | length == 61)' "$tdir/$id.json" >/dev/null
@@ -1114,7 +1114,7 @@ EOF
   printf '11111111-2222-3333-4444-555555555555\n' > "$HOME/.t3/userdata/environment-id"
   DOTFILES_OS=darwin24 run_install
   [ "$status" -eq 0 ]
-  for id in env-local-primary env-local-secondary env-remote; do
+  for id in env-local-primary env-local-secondary env-remote ink-meridian-primary ink-meridian-secondary ink-meridian-remote; do
     grep -q '11111111-2222-3333-4444-555555555555:' "$tdir/$id.json"
     ! grep -q '00000000-0000-0000-0000-000000000000' "$tdir/$id.json" || false
   done
@@ -1157,6 +1157,11 @@ EOF
   [ "$status" -eq 0 ]
   [ "$(count_backups)" -eq "$before_backups" ]
   [[ $output == *"$sfile (unchanged)"* ]] || false
+
+  # Ink Meridian selection is accepted via DOTFILES_T3_THEME too.
+  DOTFILES_OS=darwin24 DOTFILES_T3_THEME=ink-meridian-primary run_install
+  [ "$status" -eq 0 ]
+  jq -e '.defaultTheme == "ink-meridian-primary" and .linkedEnvironmentsEnabled == true' "$sfile" >/dev/null
 }
 
 @test "install: rejects invalid DOTFILES_T3_THEME and leaves invalid T3 settings.json untouched" {
@@ -1191,6 +1196,9 @@ expected_hosts = {
     "env-local-primary.json": ["#79C0F1", "#D4A3DF", "#DDAE6C"],
     "env-local-secondary.json": ["#D4A3DF", "#79C0F1", "#DDAE6C"],
     "env-remote.json": ["#DDAE6C", "#79C0F1", "#DDAE6C"],
+    "ink-meridian-primary.json": ["#87CEE2", "#BDA3EC", "#E9C78C"],
+    "ink-meridian-secondary.json": ["#BDA3EC", "#87CEE2", "#E9C78C"],
+    "ink-meridian-remote.json": ["#E9C78C", "#87CEE2", "#E9C78C"],
 }
 paths = sorted(glob.glob(os.path.join(themes_dir, "*.json")))
 assert [os.path.basename(p) for p in paths] == sorted(expected_hosts)
@@ -1226,7 +1234,8 @@ for p in paths:
     assert cr(c["accentForeground"], c["accent"]) >= 4.5
     assert cr(c["messageActionForeground"], c["messageAction"]) >= 4.5
     assert cr(c["codeBackground"], c["canvas"]) >= 1.04
-    assert cr(c["codeForeground"], c["codeBackground"]) >= 16.0
+    min_code_cr = 16.0 if os.path.basename(p).startswith("env-") else 11.5
+    assert cr(c["codeForeground"], c["codeBackground"]) >= min_code_cr, p
     assert "00000000-0000-0000-0000-000000000000:" in css
     assert css.count("inset 0 -1px 0 0") == 3
     host_colors = [

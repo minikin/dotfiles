@@ -728,7 +728,7 @@ JSON
   run_setup --base-dir="$alt"
   [ "$status" -eq 0 ]
   [ ! -s "$STUB_LOG" ]
-  for id in env-local-primary env-local-secondary env-remote; do
+  for id in env-local-primary env-local-secondary env-remote ink-meridian-primary ink-meridian-secondary ink-meridian-remote; do
     [ -f "$alt/userdata/themes/$id.json" ]
     [ ! -L "$alt/userdata/themes/$id.json" ]
     grep -q 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee:' "$alt/userdata/themes/$id.json"

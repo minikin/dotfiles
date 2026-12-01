@@ -122,6 +122,7 @@ has the Kafka and Redis commands.
   [per-project tools and MCP servers](docs/guides/project-tools.md),
   [saved workflows with navi](docs/guides/workflows.md),
   [Claude Code integration](docs/guides/claude-code.md),
+  [T3 Code setup and themes](docs/guides/t3-code.md),
   [updating the dotfiles](docs/guides/updating.md).
 - Reference: [install.sh](docs/reference/install-sh.md),
   [shell commands](docs/reference/shell-commands.md),

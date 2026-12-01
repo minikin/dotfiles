@@ -103,6 +103,9 @@ The script prints a `==` header before each step.
 | `claude/where.sh`        | `~/.claude/where.sh`                  |
 | `agents/AGENTS.md`       | `~/.codex/AGENTS.md`                  |
 | `agents/AGENTS.md`       | `~/.config/dotfiles/AGENTS.md` (the path `agy/GEMINI.md` includes) |
+| `agents/skills/review-prs` | `~/.agents/skills/review-prs` (also read by agy) |
+| `agents/skills/review-prs` | `~/.claude/skills/review-prs`       |
+| `agents/skills/review-prs` | `~/.codex/skills/review-prs`        |
 | `agy/GEMINI.md`          | `~/.gemini/GEMINI.md`                 |
 | `agy/guard-agents.zsh`   | `~/.gemini/config/hooks/dotfiles-guard-agents.zsh` |
 | `bin/agent-preflight`    | `~/.local/bin/agent-preflight`        |

@@ -268,25 +268,29 @@ Three fragment merges run under `~/.t3/userdata/` using regular non-symlink file
 guards and idempotent `replace_if_changed` backups:
 
 - `settings.json` (`t3/settings.fragment.json`): merged on both macOS and Linux,
-  preserving unrelated keys and keeping `defaultAppearanceSetAt` when
-  `defaultAppearance` already matches. `defaultTheme` and `defaultThemeSetAt`
-  are added only when `DOTFILES_T3_THEME` is set, or on headless Linux when
-  `defaultTheme` is unset and `desktop-settings.json` is absent (`env-remote`).
-  When `DOTFILES_T3_THEME` is set, a non-regular or invalid JSON target fails
-  with `T3 settings merge failed` and exit `1`, whereas implicit runs warn and
-  skip without stopping the install.
+  preserving unrelated keys, prepending the fragment's five pinned `favorites`
+  ahead of any extra local `favorites` without duplicates (falling back to
+  `client-settings.json` when server `favorites` are unset), and keeping
+  `defaultAppearanceSetAt` when `defaultAppearance` already matches.
+  `defaultTheme` and `defaultThemeSetAt` are added only when
+  `DOTFILES_T3_THEME` is set, or on headless Linux when `defaultTheme` is unset
+  and `desktop-settings.json` is absent (`env-remote`). When `DOTFILES_T3_THEME`
+  is set, a non-regular or invalid JSON target fails with
+  `T3 settings merge failed` and exit `1`, whereas implicit runs warn and skip
+  without stopping the install.
 - `client-settings.json` (`t3/client-settings.fragment.json`): merged on macOS
   and whenever `desktop-settings.json` or `client-settings.json` exists. Existing
-  client keys (such as `voiceMicrophone` and `favorites`) and any
-  non-colliding `.speechCustomWords` entries stay intact, while any user entry
-  whose normalized term or aliases overlap the fragment's dictionary is replaced
-  so case-insensitive uniqueness holds. If either dictionary contains non-ASCII
+  client keys (such as `voiceMicrophone` and `favorites`) and any non-colliding
+  `.speechCustomWords` entries stay intact, while any user entry whose
+  normalized term or aliases overlap the fragment's dictionary is replaced so
+  case-insensitive uniqueness holds. If either dictionary contains non-ASCII
   terms or aliases, or the merge would exceed 100 entries, the local dictionary
   stays intact. Non-regular or invalid JSON files warn and skip.
 - `keybindings.json` (`t3/keybindings.fragment.json`): merged on desktop hosts
-  or when the file exists. The installer removes entries that match the
-  fragment by `{command, when}` and appends the fragment bindings. It skips
-  non-regular files, invalid JSON arrays, and merges that exceed 256 entries.
+  or when the file exists. The installer removes existing entries whose
+  `command` appears in the fragment and appends the fragment's platform-scoped
+  bindings. It skips non-regular files, invalid JSON arrays, and merges that
+  exceed 256 entries.
 
 ### `~/.gemini/config/skills/rex-orchestrator`
 

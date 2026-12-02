@@ -734,15 +734,15 @@ JSON
     grep -q 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee:' "$alt/userdata/themes/$id.json"
     ! grep -q '00000000-0000-0000-0000-000000000000' "$alt/userdata/themes/$id.json" || false
   done
-  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0) and .fastWorktreeCheckout == true and .idleCompaction == "onReturn" and .removeAgentCreditsOnMerge == true and .sourceControlWritingStyle.mode == "repo_conventions"' "$alt/userdata/settings.json" >/dev/null
+  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0) and .fastWorktreeCheckout == true and .idleCompaction == "onReturn" and .removeAgentCreditsOnMerge == true and .continueThreadsAfterServerUpdate == true and .sidebarAutoSettleAfterDays == 7 and (.favorites | length == 5) and .sourceControlWritingStyle.mode == "repo_conventions"' "$alt/userdata/settings.json" >/dev/null
 
-  # Existing non-empty defaultTheme is preserved on re-run without calling t3 CLI, and re-run makes no backups.
-  printf '{"defaultTheme":"env-local-primary","linkedEnvironmentsEnabled":true}\n' > "$alt/userdata/settings.json"
+  # Existing non-empty defaultTheme and extra local favorites (deduplicated) are preserved on re-run without calling t3 CLI, and re-run makes no backups.
+  printf '{"defaultTheme":"env-local-primary","linkedEnvironmentsEnabled":true,"favorites":[{"provider":"antigravity","model":"gemini-4-neon"},{"provider":"antigravity","model":"gemini-4-neon"}]}\n' > "$alt/userdata/settings.json"
   : > "$STUB_LOG"
   run_setup --base-dir="$alt"
   [ "$status" -eq 0 ]
   [ ! -s "$STUB_LOG" ]
-  jq -e '.defaultTheme == "env-local-primary" and .linkedEnvironmentsEnabled == true and .fastWorktreeCheckout == true' "$alt/userdata/settings.json" >/dev/null
+  jq -e '.defaultTheme == "env-local-primary" and .linkedEnvironmentsEnabled == true and .fastWorktreeCheckout == true and (.favorites | length == 6 and .[0].model == "claude-opus-5-5" and .[5].model == "gemini-4-neon")' "$alt/userdata/settings.json" >/dev/null
   [ -L "$alt/userdata/themes"/env-remote.json.bak-* ]
 
   local before_baks

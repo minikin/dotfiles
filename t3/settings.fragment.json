@@ -5,6 +5,31 @@
   "linkedEnvironmentsEnabled": true,
   "newWorktreesStartFromOrigin": true,
   "removeAgentCreditsOnMerge": true,
+  "continueThreadsAfterServerUpdate": true,
+  "sidebarAutoSettleOnMerge": true,
+  "sidebarAutoSettleAfterDays": 7,
+  "favorites": [
+    {
+      "provider": "claudeAgent",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6.2-sol"
+    },
+    {
+      "provider": "antigravity",
+      "model": "gemini-pro-orchestrator"
+    },
+    {
+      "provider": "antigravity",
+      "model": "gemini-4-carbon"
+    },
+    {
+      "provider": "claudeAgent",
+      "model": "claude-sonnet-5-5"
+    }
+  ],
   "agentFeedback": {
     "mode": "on-request"
   },

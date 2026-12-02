@@ -710,9 +710,20 @@ if [[ $OS == Linux ]] && (( ! CHECK && ! ${desktop_dir:-0} )) &&
             _s_add=(--argjson add '[{}]')
             (( _has_sfrag )) && _s_add=(--slurpfile add "$_sfrag")
             jq -n "${_s_cur[@]}" "${_s_add[@]}" --argjson want_def "$_want_def" '
+              def merge_favs($pinned; $existing):
+                reduce ($pinned + (if ($existing | type) == "array" then
+                  [ $existing[] | select((type == "object") and ((.provider | type) == "string") and ((.model | type) == "string")) ]
+                else [] end))[] as $f (
+                  [];
+                  if any(.[]; .provider == $f.provider and .model == $f.model) then . else . + [$f] end
+                );
               ($cur[0] // {}) as $c
               | $add[0] as $a
               | ($c * $a)
+              | if (($a.favorites // []) | length) > 0 then
+                  .favorites = merge_favs($a.favorites; $c.favorites)
+                else .
+                end
               | if ($a.defaultAppearance // "") == "" then .
                 elif ($c.defaultAppearance // "") == $a.defaultAppearance
                    and (($c.defaultAppearanceSetAt | type) == "string")

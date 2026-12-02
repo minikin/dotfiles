@@ -455,13 +455,29 @@ else
   T3_SETTINGS=$HOME/.t3/userdata/settings.json
   t3_strict=0
   [[ -n $T3_THEME ]] && t3_strict=1
+  t3_legacy_favs='[]'
+  if (( ! DRY )) && [[ -f $HOME/.t3/userdata/client-settings.json && ! -L $HOME/.t3/userdata/client-settings.json ]]; then
+    t3_legacy_favs=$(jq -cs 'if length == 1 and (.[0] | type) == "object" and (.[0].favorites | type) == "array" then .[0].favorites else [] end' "$HOME/.t3/userdata/client-settings.json" 2>/dev/null) || t3_legacy_favs='[]'
+    [[ -n $t3_legacy_favs ]] || t3_legacy_favs='[]'
+  fi
   t3_settings_filter=$(cat <<'JQ'
+    def merge_favs($pinned; $existing):
+      reduce ($pinned + (if ($existing | type) == "array" then
+        [ $existing[] | select((type == "object") and ((.provider | type) == "string") and ((.model | type) == "string")) ]
+      else [] end))[] as $f (
+        [];
+        if any(.[]; .provider == $f.provider and .model == $f.model) then . else . + [$f] end
+      );
     if ($cur | length) == 0 then {}
     elif ($cur | length) == 1 and ($cur[0] | type) == "object" then $cur[0]
     else error("settings.json is not a JSON object")
     end
     | . as $c
     | ($c * $add[0])
+    | if (($add[0].favorites // []) | length) > 0 then
+        .favorites = merge_favs($add[0].favorites; (if ($c.favorites | type) == "array" then $c.favorites else $legacy_favs end))
+      else .
+      end
     | if ($add[0].defaultAppearance // "") == "" then .
       elif ($c.defaultAppearance // "") == $add[0].defaultAppearance
          and (($c.defaultAppearanceSetAt | type) == "string")
@@ -479,7 +495,8 @@ JQ
   merge_t3_json "t3/settings.fragment.json" "$T3_SETTINGS" "$t3_strict" "JSON object" "$t3_settings_filter" \
     --slurpfile add "$REPO/t3/settings.fragment.json" \
     --arg theme "$want_t3_theme" \
-    --argjson only_unset "$t3_only_if_unset"
+    --argjson only_unset "$t3_only_if_unset" \
+    --argjson legacy_favs "$t3_legacy_favs"
   if (( DRY )) && [[ -n $want_t3_theme ]]; then
     if (( t3_only_if_unset )); then
       echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS (when unset)"
@@ -523,8 +540,8 @@ JQ
        else error("keybindings.json is not a JSON array")
        end) as $c
       | $add[0] as $a
-      | ($a | map({command, when: (.when // "")})) as $keys
-      | [ $c[] | select((type == "object") and ([{command: .command, when: (.when // "")}] - $keys | length) == 1) ] + $a
+      | ($a | map(.command) | unique) as $cmds
+      | [ $c[] | select((type == "object") and ((.command | type) == "string") and ([.command] - $cmds | length) == 1) ] + $a
       | if length > 256 then error("exceeds 256 keybindings") else . end
 JQ
 )

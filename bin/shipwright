@@ -1,0 +1,524 @@
+#!/bin/bash
+
+set -o pipefail
+usage() {
+  cat <<'HELP'
+Usage:
+  shipwright trust [--status|--revoke]
+  shipwright approve <path>
+  shipwright start <task-id> [--stack <name> ...]
+  shipwright start --rebase [<base>]
+  shipwright run <fast|crap|mutants> [--stack <name>]
+  shipwright record <step> --status <pass|fail|blocked> --note "<reason>" [--artifact <path>]
+  shipwright status
+  shipwright check
+  shipwright stop
+
+The owner confirms trust and path approvals on an interactive terminal.
+Required manual steps: design (approval note and artifact), style, panel.
+Start selects all declared stacks unless --stack is given.
+Check exits 0 when complete, 1 when incomplete, 3 when a blocker is
+recorded, and 2 for a usage, repository or state error.
+HELP
+}
+
+die() { printf 'shipwright: %s\n' "$*" >&2; exit 2; }
+identifier() { [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]]; }
+
+case ${1:-} in
+  -h|--help) usage; exit 0 ;;
+  trust|approve|start|run|record|status|check|stop) action=$1; shift ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+library=${BASH_SOURCE[0]%/*}/../agents/shipwright/hooks/common.sh
+[[ -f $library ]] || library=$HOME/.config/dotfiles/shipwright-common.sh
+# shellcheck source=agents/shipwright/hooks/common.sh
+. "$library" || die 'cannot load Shipwright library'
+
+invocation_dir=$(pwd -P)
+root=$(git rev-parse --show-toplevel 2>/dev/null) || die 'run from a Git worktree'
+cd -P -- "$root" || die 'cannot enter worktree'
+root=$(pwd -P)
+git_dir=$(git rev-parse --git-dir) || die 'cannot resolve Git directory'
+state=$git_dir/shipwright
+
+load_config() { sw_read_config || die "invalid or unreadable $sw_config_name (expected version 1)"; }
+
+load_task() {
+  IFS= read -r generation <"$state/active" || die 'cannot read active task'
+  [[ $generation == task.* && $generation != */* ]] || die 'invalid active task'
+  task=$state/$generation
+  metadata=$(jq -ce 'select(type == "object" and (.stacks | type == "array"))' "$task/task.json") ||
+    die 'cannot read task metadata'
+  base=$(jq -er '.base | strings | select(test("^[0-9a-f]{40}([0-9a-f]{24})?$"))' <<<"$metadata") ||
+    die 'invalid task base'
+}
+
+snapshot() {
+  tree=$(git rev-parse --verify 'HEAD^{tree}') || die 'HEAD must have a tree'
+  changes=$(git status --porcelain --untracked-files=normal --ignore-submodules=none) ||
+    die 'cannot read worktree status'
+  dirty=false
+  [[ -z $changes ]] || dirty=true
+}
+
+publish() {
+  local dest=$1 tmp
+  shift
+  tmp=$(mktemp "${dest%/*}/.write.XXXXXX") || die 'cannot make a temporary state file'
+  if ! "$@" >"$tmp" || ! mv -f -- "$tmp" "$dest"; then
+    rm -f -- "$tmp"
+    die "cannot write $dest"
+  fi
+}
+
+confirm() {
+  local answer
+  { printf '%s [y/N] ' "$1" >&9; IFS= read -r answer <&9; } 9<>/dev/tty ||
+    die 'the owner must confirm on an interactive terminal'
+  case $answer in y|Y|yes|YES) ;; *) die 'confirmation declined' ;; esac
+}
+
+trust() {
+  local entry repo
+  (( $# <= 1 )) || die 'expected trust [--status|--revoke]'
+  entry=$(sw_trust_entry) || die 'cannot locate trust entry'
+  case ${1:-} in
+    --status)
+      # A broken or missing config still invalidates a previously trusted hash.
+      sw_read_config || true
+      sw_trust_status || die 'cannot read trust entry'
+      ;;
+    --revoke)
+      rm -f -- "$entry" || die 'cannot revoke trust'
+      printf 'Shipwright trust revoked\n'
+      ;;
+    '')
+      load_config
+      "$sw_scripts_ok" || die "$sw_scripts_dir may hold only regular files and directories"
+      repo=$(sw_repo_id) || die 'cannot locate the repository'
+      printf 'Repository: %q (every worktree)\nConfig SHA-256: %s\nConfigured commands:\n' \
+        "$repo" "$sw_config_hash"
+      jq '.stacks // {} | map_values({format, fast_gates, crap, mutants})' <<<"$config" || exit 2
+      printf 'Gate scripts in %s:\n%s\n' "$sw_scripts_dir" "${sw_scripts:-  none}"
+      confirm 'Trust this configuration and these scripts?'
+      mkdir -p -- "$sw_trusted_dir" || die 'cannot create trust directory'
+      # shellcheck disable=SC2016 # jq variables
+      publish "$entry" jq -cn --arg repo "$repo" --arg sha256 "$sw_config_hash" '{repo:$repo,sha256:$sha256}'
+      printf 'Trusted Shipwright config\n'
+      ;;
+    *) die 'expected trust [--status|--revoke]' ;;
+  esac
+}
+
+approve() {
+  local abs path blob entry target old_blob repo
+  [[ $# == 1 && -n $1 ]] || die 'expected approve <path>'
+  load_config
+  abs=$(sw_resolve_path "$1" "$invocation_dir" lexical) || die 'cannot resolve approval path'
+  [[ $abs == "$root/"* ]] || die 'approval path must be in this worktree'
+  path=${abs#"$root/"}
+  sw_protected owner_approval "$path" || die "path does not match protected.owner_approval: $path"
+  if [[ -L $abs ]]; then
+    target=$(readlink "$abs" && printf '.') || die 'cannot read symlink'
+    blob=$(printf '%s' "${target%$'\n.'}" | git hash-object --stdin) || die 'cannot hash symlink'
+  elif [[ -f $abs ]]; then
+    blob=$(git hash-object --path "$path" -- "$abs") || die 'cannot hash file'
+  elif [[ ! -e $abs ]]; then
+    old_blob=$(git rev-parse --verify "HEAD:$path" 2>/dev/null) || die 'path has no working or committed blob'
+    blob=delete:$old_blob
+  else
+    die 'approve a file, symlink or deletion'
+  fi
+  repo=$(sw_repo_id) || die 'cannot locate the repository'
+  printf 'Repository: %q (every worktree)\nPath: %q\nBlob: %s\n' "$repo" "$path" "$blob"
+  confirm 'Approve this exact change?'
+  entry=$(sw_approval_entry "$path" "$blob") || die 'cannot locate approval entry'
+  mkdir -p -- "${entry%/*}" || die 'cannot create approvals directory'
+  # shellcheck disable=SC2016 # jq variables
+  publish "$entry" jq -cn --arg repo "$repo" --arg path "$path" --arg blob "$blob" '{repo:$repo,path:$path,blob:$blob}'
+  printf 'Approved %s\n' "$path"
+}
+
+evidence() {
+  local file=$1 outcome=$2 note=$3 code=${4:-null} artifact=${5:-} hash=${6:-}
+  # shellcheck disable=SC2016 # jq variables
+  publish "$file" jq -cn --arg status "$outcome" --arg note "$note" \
+    --arg tree "$tree" --argjson dirty "$dirty" --argjson exit_code "$code" \
+    --arg artifact "$artifact" --arg artifact_hash "$hash" \
+    '{status:$status, note:$note, tree:$tree, dirty:$dirty, exit_code:$exit_code,
+      artifact:$artifact, artifact_hash:$artifact_hash}'
+}
+
+default_branch_tip() {
+  local ref target ref_list selected='' local_default
+  if ref=$(git symbolic-ref -q refs/remotes/origin/HEAD) && git rev-parse --verify "$ref^{commit}" 2>/dev/null; then
+    return 0
+  fi
+  ref_list=$(git for-each-ref --format='%(refname) %(symref)' refs/remotes) || return 1
+  while read -r ref target; do
+    [[ $ref == */HEAD && -n $target ]] || continue
+    [[ -z $selected || $selected == "$target" ]] || return 1
+    selected=$target
+  done <<<"$ref_list"
+  if [[ -n $selected ]]; then
+    git rev-parse --verify "$selected^{commit}" 2>/dev/null
+    return $?
+  fi
+  local_default=$(git config --get init.defaultBranch) || local_default=''
+  for ref in "$local_default" main master trunk; do
+    [[ -n $ref ]] || continue
+    git rev-parse --verify "refs/heads/$ref^{commit}" 2>/dev/null && return 0
+  done
+  return 1
+}
+
+# Tasks land on target_branch when the config names one, such as a long-lived integration
+# branch, and on the default branch otherwise.
+target_branch_tip() {
+  local target
+  target=$(jq -r '.target_branch // ""' <<<"$config") || return 1
+  if [[ -z $target ]]; then
+    default_branch_tip
+    return $?
+  fi
+  git rev-parse --verify --end-of-options "$target^{commit}" 2>/dev/null
+}
+
+rebase_task() {
+  local tip candidate head
+  (( $# <= 1 )) || die 'expected start --rebase [<base>]'
+  [[ -f $state/active ]] || die 'start --rebase requires an active task'
+  load_task
+  load_config
+  config_is_current || die "$config_changed"
+  head=$(git rev-parse --verify HEAD) || die 'HEAD must exist'
+  tip=$(target_branch_tip) || die 'cannot resolve the target branch'
+  if (( $# )); then
+    candidate=$(git rev-parse --verify --end-of-options "$1^{commit}") || die 'invalid rebase base'
+  else
+    candidate=$(git merge-base "$head" "$tip") || die 'HEAD and target branch have no common base'
+  fi
+  [[ $candidate != "$head" ]] || die 'cannot rebase the task base to HEAD'
+  if ! git merge-base --is-ancestor "$candidate" "$tip" ||
+    ! git merge-base --is-ancestor "$candidate" "$head"; then
+    die 'rebase base must be an ancestor of both HEAD and the target branch'
+  fi
+  if [[ $candidate == "$base" ]]; then printf 'Task base already %s\n' "$base"; return 0; fi
+
+  # Gate and review evidence may describe a different commit range.
+  local previous=$task
+  task=$(mktemp -d "$state/task.XXXXXX") || die 'cannot create task state'
+  jq -c --arg base "$candidate" '.base = $base' <<<"$metadata" >"$task/task.json" ||
+    die 'cannot write task metadata'
+  if [[ -f $previous/step.design.json ]]; then
+    cp "$previous/step.design.json" "$task/step.design.json" || die 'cannot carry design evidence'
+  fi
+  publish "$state/active" printf '%s\n' "${task##*/}"
+  printf 'Rebased task to %s\n' "$candidate"
+}
+
+start() {
+  if [[ ${1:-} == --rebase ]]; then shift; rebase_task "$@"; return $?; fi
+  local id=${1:-} stacks='[]' gates s gate cfg start_base
+  [[ $id =~ [^[:space:]] ]] || die 'give the task an ID'
+  shift
+  load_config
+  cfg=$(jq -c '.stacks // {}' <<<"$config") || exit 2
+  while (( $# )); do
+    [[ $1 == --stack && $# -ge 2 ]] || die 'expected --stack <name>'
+    jq -e --arg s "$2" 'has($s)' <<<"$cfg" >/dev/null || die "unknown stack: $2"
+    stacks=$(jq -c --arg s "$2" '. + [$s] | unique' <<<"$stacks") || exit 2
+    shift 2
+  done
+  if [[ $stacks == '[]' ]]; then
+    stacks=$(jq -c 'keys' <<<"$cfg") || exit 2
+  fi
+  while IFS= read -r s; do
+    for gate in fast_gates crap mutants; do
+      jq -e --arg s "$s" --arg gate "$gate" '.[$s] | has($gate)' <<<"$cfg" >/dev/null ||
+        die "$s must declare $gate (use null when inapplicable)"
+    done
+  done < <(jq -r '.[]' <<<"$stacks")
+  gates=$(jq -c --argjson stacks "$stacks" '
+    . as $cfg | reduce $stacks[] as $s ({};
+      ($cfg[$s]) as $st | .[$s] = {fast: ($st.fast_gates // []),
+        crap: ($st.crap | [strings]), mutants: ($st.mutants | [strings])})
+  ' <<<"$cfg") || exit 2
+  start_base=$(git rev-parse --verify HEAD) || die 'HEAD must exist'
+  if [[ -f $state/active ]]; then
+    load_task
+    if ! config_is_current && [[ $(sw_trust_status) != trusted ]]; then die "$sw_untrusted"; fi
+    if jq -e --arg id "$id" '.id == $id' <<<"$metadata" >/dev/null; then start_base=$base; fi
+  fi
+  base=$start_base
+  mkdir -p -- "$state" || die 'cannot create Shipwright state'
+  task=$(mktemp -d "$state/task.XXXXXX") || die 'cannot create task state'
+  jq -cn --arg id "$id" --arg base "$base" --argjson stacks "$stacks" \
+    --arg hash "$sw_config_hash" --argjson gates "$gates" \
+    '{id:$id, base:$base, stacks:$stacks, config_hash:$hash, gates:$gates}' >"$task/task.json" ||
+    die 'cannot write task metadata'
+  publish "$state/active" printf '%s\n' "${task##*/}"
+  printf 'Started %s\n' "$id"
+}
+
+config_is_current() {
+  jq -e --arg hash "$sw_config_hash" '.config_hash == $hash' <<<"$metadata" >/dev/null
+}
+
+config_changed='Config changed since start. The owner runs shipwright trust, then start the task again.'
+
+run() {
+  local gate=${1:-} selected='' stacks s commands cmd found=false rc result=0 outcome note before_tree before_dirty threshold
+  case $gate in fast|crap|mutants) shift ;; *) die 'expected fast, crap or mutants' ;; esac
+  if (( $# )); then
+    [[ $# == 2 && $1 == --stack && -n $2 ]] || die 'expected --stack <name>'
+    selected=$2
+    jq -e --arg s "$selected" '.stacks | index($s) != null' <<<"$metadata" >/dev/null ||
+      die "stack is outside the active task: $selected"
+  fi
+  load_config
+  [[ $(sw_trust_status) == trusted ]] || die "$sw_untrusted"
+  config_is_current || die "$config_changed"
+  stacks=$(jq -r --arg s "$selected" '.stacks[] | select($s == "" or . == $s)' <<<"$metadata") || exit 2
+  while IFS= read -r s; do
+    [[ -n $s ]] || continue
+    commands=$(jq -ce --arg s "$s" --arg g "$gate" '.gates[$s][$g] | arrays' <<<"$metadata") || exit 2
+    [[ $commands != '[]' ]] || continue
+    found=true
+    threshold=$(jq -r --arg s "$s" '.stacks[$s].crap_threshold // 15' <<<"$config") || exit 2
+    snapshot
+    before_tree=$tree before_dirty=$dirty
+    # Invalidate a previous pass before starting a command that may be interrupted.
+    evidence "$task/gate.$gate.$s.json" fail 'gate did not finish'
+    rc=0
+    while IFS= read -r -d '' cmd; do
+      printf '%s %s: %s\n' "$s" "$gate" "$cmd"
+      SHIPWRIGHT_BASE=$base SHIPWRIGHT_ROOT=$root SHIPWRIGHT_STACK=$s \
+        SHIPWRIGHT_CRAP_THRESHOLD=$threshold /bin/bash -c "$cmd" </dev/null || { rc=$?; break; }
+    done < <(jq -j '.[] | ., "\u0000"' <<<"$commands")
+    snapshot
+    outcome=pass note='configured commands passed'
+    if (( rc != 0 )); then
+      outcome=fail note="exit $rc: $cmd"
+      (( result != 0 )) || result=$rc
+    fi
+    if [[ $tree != "$before_tree" || $before_dirty == true ]]; then dirty=true; fi
+    tree=$before_tree
+    evidence "$task/gate.$gate.$s.json" "$outcome" "$note" "$rc"
+  done <<<"$stacks"
+  "$found" || printf '%s is not configured for the selected stacks\n' "$gate"
+  return "$result"
+}
+
+record() {
+  local step=${1:-} outcome='' note='' artifact='' hash='' abs
+  identifier "$step" || die 'give the step a name using letters, digits, dots, underscores or hyphens'
+  shift
+  while (( $# >= 2 )); do
+    case $1 in
+      --status) outcome=$2 ;;
+      --note) note=$2 ;;
+      --artifact) artifact=$2 ;;
+      *) die "unexpected option: $1" ;;
+    esac
+    shift 2
+  done
+  (( $# == 0 )) || die "missing value for $1"
+  case $outcome in pass|fail|blocked) ;; *) die 'expected --status pass, fail or blocked' ;; esac
+  [[ $note =~ [^[:space:]] ]] || die 'give a nonblank --note'
+  if [[ $step == design && $outcome == pass ]]; then
+    [[ -n $artifact ]] || die 'design approval requires --artifact <path>'
+    abs=$(sw_resolve_path "$artifact" "$invocation_dir") || die 'cannot resolve design artifact'
+    [[ -f $abs ]] || die 'design artifact must be a regular file'
+    artifact=$abs
+    hash=$(sw_sha256 <"$abs") || die 'cannot hash design artifact'
+  elif [[ -n $artifact ]]; then
+    die '--artifact applies to passing design evidence'
+  fi
+  snapshot
+  evidence "$task/step.$step.json" "$outcome" "$note" null "$artifact" "$hash"
+}
+
+design_current() {
+  local file=$1 artifact hash actual
+  [[ -f $file ]] || return 1
+  artifact=$(jq -er 'select(.status == "pass") | .artifact | strings | select(length > 0)' "$file") || return 1
+  hash=$(jq -er '.artifact_hash | strings | select(length > 0)' "$file") || return 1
+  [[ $artifact == /* && -f $artifact ]] || return 1
+  actual=$(sw_sha256 <"$artifact") || return 1
+  [[ $actual == "$hash" ]]
+}
+
+check_evidence() {
+  local file=$1 label=$2
+  if [[ -f $file ]] && jq -e --arg tree "$tree" \
+    '.status == "pass" and .tree == $tree and .dirty == false' "$file" >/dev/null; then
+    return 0
+  fi
+  printf 'Missing current clean pass: %s\n' "$label"
+  return 1
+}
+
+audit_diff() {
+  if [[ $mode == merge ]]; then
+    git "${merge_options[@]}" --literal-pathspecs show --remerge-diff --format= \
+      --no-ext-diff --no-textconv --no-renames --color=never "$@" "$commit" -- "${audit_paths[@]}"
+  else
+    git --literal-pathspecs diff --no-ext-diff --no-textconv --no-renames --color=never \
+      "$@" "$parent" "$commit" -- "${audit_paths[@]}"
+  fi
+}
+
+audit_commit() {
+  local commit=$1 mode=$2 parent=$3 message header kind path old_blob blob lines missing=0
+  local paths_done=false
+  local -a audit_paths
+  audit_paths=()
+  if [[ $mode == merge && $parent != two ]]; then
+    printf '%s: merge content skipped (remerge requires two parents)\n' "$commit"
+  else
+    while IFS= read -r -d '' header && IFS= read -r -d '' path; do
+      if [[ -z $header ]]; then paths_done=true; break; fi
+      IFS=' ' read -r _ _ old_blob blob kind <<<"$header"
+      if [[ $path != "$sw_config_name" ]] && sw_protected never_edit "$path"; then
+        printf '%s: %s matches protected.never_edit\n' "$commit" "$path"
+        missing=1
+      fi
+      if [[ $path != "$sw_config_name" && $kind != A ]] && sw_protected append_only "$path"; then
+        printf '%s: %s modified or deleted (protected.append_only)\n' "$commit" "$path"
+        missing=1
+      fi
+      if [[ $path != "$sw_config_name" ]] && sw_protected owner_approval "$path"; then
+        if [[ $kind == D ]]; then blob=delete:$old_blob; fi
+        if ! sw_approved "$path" "$blob"; then
+          printf '%s: %s needs owner approval for %s\n' "$commit" "$path" "$blob"
+          missing=1
+        fi
+      fi
+      if [[ -n $sw_rules && $kind != D ]]; then
+        audit_paths=("$path")
+        lines=$(audit_diff --unified=0 | sw_added_lines) || return 1
+        sw_forbidden "$path" "$lines" || missing=1
+      fi
+    done < <(audit_diff --raw --no-abbrev -z 2>/dev/null && printf '\0\0')
+    if ! "$paths_done"; then
+      if [[ $mode == merge ]]; then
+        printf '%s: merge content skipped (remerge diff unavailable)\n' "$commit"
+      else
+        printf 'Cannot read changed paths for %s\n' "$commit"
+        return 1
+      fi
+    fi
+  fi
+  message=$(git log -1 --format=%B "$commit") || return 1
+  if sw_message_has_attribution <<<"$message"; then
+    printf '%s: commit attribution or session trailer\n' "$commit"
+    missing=1
+  fi
+  return "$missing"
+}
+
+check_range() {
+  local merges commits line commit parent parents key missing=0
+  local -a excluded merge_options record
+  excluded=()
+  merge_options=(-c merge.default=text)
+  merges=$(git rev-list --merges --parents "$base..HEAD") || return 1
+  while IFS=' ' read -r -a record; do
+    if (( ${#record[@]} > 2 )); then excluded+=("${record[@]:2}"); fi
+  done <<<"$merges"
+  commits=$(git rev-list --no-merges --parents "$base..HEAD" --not "${excluded[@]}") || return 1
+  sw_rules=$(jq -c '.forbidden_added_patterns[]?' <<<"$config") || return 1
+  while IFS=' ' read -r commit parent; do
+    [[ -n $commit ]] || continue
+    if [[ -z $parent ]]; then parent=$(git hash-object -t tree /dev/null) || return 1; fi
+    audit_commit "$commit" ordinary "$parent" || missing=1
+  done <<<"$commits"
+  if [[ -n $merges ]]; then
+    # A remerge uses Git's merge machinery. Disable external merge drivers.
+    while IFS= read -r key; do
+      [[ -z $key ]] || merge_options+=(-c "$key=false")
+    done < <(git config --name-only --get-regexp '^merge\..*\.driver$')
+    merges=$(git rev-list --merges --parents "$base..HEAD" --not "${excluded[@]}") || return 1
+    while IFS= read -r line; do
+      [[ -n $line ]] || continue
+      IFS=' ' read -r -a record <<<"$line"
+      parents=many
+      if (( ${#record[@]} == 3 )); then parents=two; fi
+      audit_commit "${record[0]}" merge "$parents" || missing=1
+    done <<<"$merges"
+  fi
+  return "$missing"
+}
+
+check() {
+  local entry step stack gate missing=0
+  for entry in "$task"/step.*.json; do
+    [[ -f $entry ]] || continue
+    if jq -er 'select(.status == "blocked") | .note | select(type == "string" and test("\\S")) |
+      "BLOCKED: \(.)"' "$entry"; then
+      return 3
+    fi
+  done
+  if ! sw_read_config || ! config_is_current; then printf '%s\n' "$config_changed"; return 1; fi
+  if [[ $(sw_trust_status) != trusted ]]; then printf '%s\n' "$sw_untrusted"; missing=1; fi
+  snapshot
+  if [[ $dirty == true ]]; then printf 'Worktree is dirty\n'; missing=1; fi
+  if ! design_current "$task/step.design.json"; then
+    printf 'Missing current design approval for the artifact\n'
+    missing=1
+  fi
+  for step in style panel; do
+    check_evidence "$task/step.$step.json" "$step" || missing=1
+  done
+  while IFS=$'\t' read -r stack gate; do
+    check_evidence "$task/gate.$gate.$stack.json" "$stack $gate" || missing=1
+  done < <(jq -r '.gates | to_entries[] | .key as $s | .value | to_entries[] |
+    select(.value | length > 0) | [$s, .key] | @tsv' <<<"$metadata")
+  check_range || missing=1
+  (( missing )) || printf 'All required evidence passed for %s\n' "$tree"
+  return "$missing"
+}
+
+status_trust() {
+  if [[ -f $root/$sw_config_name ]]; then
+    sw_read_config || true
+    printf 'Config trust: %s\n' "$(sw_trust_status || printf 'unreadable')"
+  fi
+}
+
+status() {
+  local entry label stale
+  status_trust
+  jq -r '"Task: \(.id)\nBase: \(.base)\nStacks: \(.stacks | join(", "))"' <<<"$metadata" || exit 2
+  snapshot
+  for entry in "$task"/{gate,step}.*.json; do
+    [[ -f $entry ]] || continue
+    label=${entry##*/}
+    if [[ $label == step.design.json ]] && jq -e '.status == "pass"' "$entry" >/dev/null; then
+      stale=''
+      design_current "$entry" || stale=' [not current]'
+      jq -r --arg stale "$stale" '"step.design: \(.status)\($stale) (\(.note))"' "$entry" || exit 2
+    else
+      jq -r --arg label "${label%.json}" --arg tree "$tree" --argjson dirty "$dirty" '
+        ($dirty or .dirty or .tree != $tree) as $stale |
+        "\($label): \(.status)\(if $stale and .status != "blocked" then " [not current]" else "" end) (\(.note))"' "$entry" || exit 2
+    fi
+  done
+}
+
+case $action in
+  trust|approve|start) "$action" "$@"; exit $? ;;
+  status|check|stop) (( $# == 0 )) || die "unexpected arguments to $action" ;;
+esac
+if [[ ! -f $state/active ]]; then
+  printf 'No active Shipwright task\n'
+  case $action in status) status_trust; exit 0 ;; stop) exit 0 ;; check) exit 1 ;; *) exit 2 ;; esac
+fi
+load_task
+case $action in
+  stop) rm -f -- "$state/active" || die 'cannot clear active task' ;;
+  *) "$action" "$@" ;;
+esac

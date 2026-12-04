@@ -93,6 +93,24 @@ d=/Volumes/ExtremeSSD/home
 mv ~/.rustup ~/.rustup.old && ln -s $d/.rustup ~/.rustup
 ```
 
+Go keeps its module cache read-only, so copy `~/go` with `--chmod=Du+w` and
+run `chmod -R u+w` on the old copy before deleting it.
+
+macOS blocks launch agents from external volumes unless the program has Full
+Disk Access, so T3's service exits with code 78 after its folder moves. In
+System Settings, Privacy & Security, Full Disk Access, add the `t3` binary
+from `~/.t3/runtime/versions/<version>/`. A T3 update installs a new binary
+that needs the grant again. launchd opens the job's log file before the
+program starts, so also point the launch agent's log at the internal disk:
+
+```sh
+p=~/Library/LaunchAgents/com.t3tools.t3code.service.plist
+plutil -replace StandardOutPath -string ~/Library/Logs/t3-boot-service.log $p
+plutil -replace StandardErrorPath -string ~/Library/Logs/t3-boot-service.log $p
+launchctl bootout gui/$(id -u)/com.t3tools.t3code.service
+launchctl bootstrap gui/$(id -u) $p
+```
+
 Delete the `.old` copies once T3 and the agents start again. Leave
 `~/Library/Caches` on the internal disk: macOS and sandboxed apps expect a
 real folder there.

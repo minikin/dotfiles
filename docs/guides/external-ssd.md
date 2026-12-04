@@ -116,9 +116,11 @@ DOTFILES_DOCKER_HOST=macbook2 ./install.sh
 and makes it current, so `docker` and `infra up` run on the storage Mac and
 use its OrbStack. It refuses an existing context of that name that points
 anywhere else. The context goes through the ssh alias, so it follows the
-cable and falls back to Wi-Fi with it. Stop the client's own OrbStack with
-`orb stop` and, once nothing there is needed, delete its data in OrbStack's
-settings. While the storage Mac sleeps, `docker` fails with an ssh error.
+cable and falls back to Wi-Fi with it. It also turns off OrbStack's
+`docker.set_context`, which would switch back to the local daemon on every
+start. Stop the client's own OrbStack with `orb stop`, turn off
+`app.start_at_login` with `orb config set`, and once nothing there is needed,
+free its disk with `orb reset`. While the storage Mac sleeps, `docker` fails with an ssh error.
 `docker context use orbstack` switches back to the local daemon.
 
 Published ports listen on the storage Mac, so `localhost:6379` from

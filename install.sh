@@ -43,6 +43,50 @@ if [[ -n $T3_THEME ]]; then
   esac
 fi
 
+# Shared external drive (see docs/guides/external-ssd.md). An unset variable keeps the value saved
+# in ~/.config/dotfiles/config, an empty one clears it.
+CONF=$HOME/.config/dotfiles/config
+saved_conf() {  # saved_conf <name>: the value a previous run saved, read as data, never sourced
+  local v
+  [[ -f $CONF ]] || return 0
+  v=$(sed -n "s/^$1=//p" "$CONF" | tail -1)
+  # printf %q wrote it: backslash escapes only. A $'...' value is not one this script writes.
+  if [[ $v == \$\'* ]]; then
+    echo "warn ignoring $1 in $CONF: unexpected quoting" >&2; return 0
+  fi
+  printf '%s' "${v//\\/}"
+}
+# The drive is mounted when the folder is on another device than $HOME: a folder left at the mount
+# path after the drive is unplugged sits on the internal disk and must not be taken for the drive.
+# Comparing with $HOME, not the parent, also accepts a subfolder of the drive. Tests turn it off.
+is_mounted() {
+  [[ -d $1 ]] || return 1
+  if [[ ${DOTFILES_SSD_MOUNT_CHECK:-1} == 0 ]]; then return 0; fi
+  local fmt=-c
+  [[ $OS == darwin* ]] && fmt=-f
+  [[ $(stat "$fmt" %d "$1") != "$(stat "$fmt" %d "$HOME")" ]]
+}
+if [[ -n ${DOTFILES_SSD_DIR+x} ]]; then SSD_DIR=$DOTFILES_SSD_DIR; else SSD_DIR=$(saved_conf DOTFILES_SSD_DIR); fi
+SSD_DIR=${SSD_DIR/#\~/$HOME}
+while [[ $SSD_DIR == */ && $SSD_DIR != / ]]; do SSD_DIR=${SSD_DIR%/}; done
+if [[ -n $SSD_DIR && ( $SSD_DIR != /* || $SSD_DIR == / ) ]]; then
+  echo "!! DOTFILES_SSD_DIR must be an absolute path other than /, got: $SSD_DIR" >&2; exit 2
+fi
+if [[ -n ${DOTFILES_DOCKER_HOST+x} ]]; then DOCKER_HOST_ALIAS=$DOTFILES_DOCKER_HOST; else DOCKER_HOST_ALIAS=$(saved_conf DOTFILES_DOCKER_HOST); fi
+# Docker context names need two characters, and "default" is Docker's own local context.
+if [[ -n $DOCKER_HOST_ALIAS && ( ! $DOCKER_HOST_ALIAS =~ ^[A-Za-z0-9][A-Za-z0-9._-]{1,62}$ || $DOCKER_HOST_ALIAS == default ) ]]; then
+  echo "!! DOTFILES_DOCKER_HOST must be an ssh host alias such as macbook2, got: $DOCKER_HOST_ALIAS" >&2; exit 2
+fi
+# Checked before anything is written: a context of that name pointing elsewhere is never selected.
+DOCKER_ENDPOINT=${DOCKER_HOST_ALIAS:+ssh://$DOCKER_HOST_ALIAS}
+docker_ctx_endpoint=''
+if [[ -n $DOCKER_HOST_ALIAS ]] && command -v docker >/dev/null &&
+   docker_ctx_endpoint=$(docker context inspect "$DOCKER_HOST_ALIAS" --format '{{.Endpoints.docker.Host}}' 2>/dev/null) &&
+   [[ $docker_ctx_endpoint != "$DOCKER_ENDPOINT" ]]; then
+  echo "!! docker context $DOCKER_HOST_ALIAS points at $docker_ctx_endpoint, not $DOCKER_ENDPOINT: remove or rename it, then re-run" >&2
+  exit 2
+fi
+
 run() { echo "+ $*"; (( DRY )) || "$@"; }
 
 backup_path() {
@@ -160,6 +204,7 @@ link zsh/infra.zsh            "$HOME/.config/zsh/infra.zsh"
 link zsh/navi.zsh             "$HOME/.config/zsh/navi.zsh"
 link zsh/reload.zsh           "$HOME/.config/zsh/reload.zsh"
 link zsh/remote.zsh           "$HOME/.config/zsh/remote.zsh"
+link zsh/ssd.zsh              "$HOME/.config/zsh/ssd.zsh"
 link navi                     "$HOME/.local/share/navi/cheats/dotfiles"
 link infra/compose.yaml       "$HOME/.config/devinfra/compose.yaml"
 link starship/starship.toml   "$HOME/.config/starship.toml"
@@ -204,7 +249,7 @@ if ! grep -qs 'opt/rustup/bin' "$HOME/.zprofile"; then
       echo
       echo "# dotfiles: Homebrew's keg-only rustup (cargo, rustc) for non-interactive login shells"
       # shellcheck disable=SC2016 # expanded by zsh when .zprofile runs
-      echo 'path=({/opt/homebrew,/home/linuxbrew/.linuxbrew}/opt/rustup/bin(N) $HOME/.cargo/bin(N) $path)'
+      echo 'path=({/opt/homebrew,/home/linuxbrew/.linuxbrew}/opt/rustup/bin(N) ${CARGO_HOME:-$HOME/.cargo}/bin(N) $path)'
     } >> "$HOME/.zprofile"
   fi
 fi
@@ -215,6 +260,65 @@ if ! grep -qs 'dotfiles: PATH for non-interactive ssh logins' "$HOME/.zshenv"; t
   else { echo; cat "$REPO/zsh/zshenv.snippet"; } >> "$HOME/.zshenv"; fi
 else
   echo "ok   ~/.zshenv"
+fi
+if ! grep -qs 'dotfiles: external SSD' "$HOME/.zshenv"; then
+  if (( DRY )); then echo "+ append the ssd.zsh source line >> ~/.zshenv"
+  else
+    {
+      echo
+      echo "# dotfiles: external SSD (CARGO_HOME on DOTFILES_SSD_DIR while it is mounted)"
+      # shellcheck disable=SC2016 # expanded by zsh when .zshenv runs
+      echo '[[ -r $HOME/.config/zsh/ssd.zsh ]] && source $HOME/.config/zsh/ssd.zsh'
+    } >> "$HOME/.zshenv"
+  fi
+fi
+
+echo "== external SSD (DOTFILES_SSD_DIR)"
+if [[ -z $SSD_DIR ]]; then
+  echo "skip no DOTFILES_SSD_DIR"
+elif ! is_mounted "$SSD_DIR"; then
+  echo "warn $SSD_DIR is not mounted: new T3 worktrees fail until it is, CARGO_HOME falls back to ~/.cargo" >&2
+else
+  for d in worktrees cargo-home; do
+    if [[ -d $SSD_DIR/$d ]]; then echo "ok   $SSD_DIR/$d"; else run mkdir -p "$SSD_DIR/$d"; fi
+  done
+  # cargo reads its user config and registry tokens only from $CARGO_HOME. Links back to ~/.cargo
+  # keep rustc-wrapper = sccache in effect and keep tokens off the unencrypted drive.
+  for f in config.toml credentials.toml; do
+    if [[ -f $HOME/.cargo/$f && ! -e $SSD_DIR/cargo-home/$f && ! -L $SSD_DIR/cargo-home/$f ]]; then
+      run ln -s "$HOME/.cargo/$f" "$SSD_DIR/cargo-home/$f"
+    fi
+  done
+fi
+
+if [[ -n $DOCKER_HOST_ALIAS ]]; then
+  echo "== Docker on $DOCKER_HOST_ALIAS (DOTFILES_DOCKER_HOST)"
+  if ! command -v docker >/dev/null; then
+    echo "skip docker context: docker CLI not installed"
+  else
+    if [[ -n $docker_ctx_endpoint ]]; then
+      echo "ok   docker context $DOCKER_HOST_ALIAS ($DOCKER_ENDPOINT)"
+    else
+      run docker context create "$DOCKER_HOST_ALIAS" --description "Docker on $DOCKER_HOST_ALIAS over ssh" --docker "host=$DOCKER_ENDPOINT"
+    fi
+    if [[ $(env -u DOCKER_HOST -u DOCKER_CONTEXT docker context show 2>/dev/null) == "$DOCKER_HOST_ALIAS" ]]; then
+      echo "ok   docker context $DOCKER_HOST_ALIAS in use"
+    else
+      run env -u DOCKER_HOST -u DOCKER_CONTEXT docker context use "$DOCKER_HOST_ALIAS"
+    fi
+    # OrbStack switches the context back to "orbstack" whenever it starts, which undoes this on
+    # every login while it is installed.
+    if command -v orb >/dev/null; then
+      if [[ $(orb config show 2>/dev/null | sed -n 's/^docker.set_context: //p') == false ]]; then
+        echo "ok   OrbStack leaves the docker context alone"
+      else
+        run orb config set docker.set_context false
+      fi
+    fi
+    for v in DOCKER_HOST DOCKER_CONTEXT; do
+      if [[ -n ${!v:-} ]]; then echo "warn $v=${!v} in this shell overrides the docker context: unset it" >&2; fi
+    done
+  fi
 fi
 
 echo "== Claude Code settings (merge; fragment keys win, permission allow/deny lists and hooks are unioned)"
@@ -490,10 +594,13 @@ else
       elif (.defaultTheme // "") == $theme then .
       else . + {defaultTheme: $theme, defaultThemeSetAt: (now | todateiso8601)}
       end
+    | if $worktrees == "" then . else .worktreesDirectory = $worktrees end
 JQ
 )
+  if (( DRY )) && [[ -n $SSD_DIR ]]; then echo "+ set worktreesDirectory=$SSD_DIR/worktrees in $T3_SETTINGS"; fi
   merge_t3_json "t3/settings.fragment.json" "$T3_SETTINGS" "$t3_strict" "JSON object" "$t3_settings_filter" \
     --slurpfile add "$REPO/t3/settings.fragment.json" \
+    --arg worktrees "${SSD_DIR:+$SSD_DIR/worktrees}" \
     --arg theme "$want_t3_theme" \
     --argjson only_unset "$t3_only_if_unset" \
     --argjson legacy_favs "$t3_legacy_favs"
@@ -694,22 +801,24 @@ fi
 
 # ~/.config/dotfiles/config: machine settings read by zshrc. DOTFILES_DIR is where this repo
 # lives. DOTFILES_PERSONAL_DIR is the second identity's folder, taken from this run's answers
-# or from an existing identity.toml.
+# or from an existing identity.toml. DOTFILES_SSD_DIR and DOTFILES_DOCKER_HOST were resolved at
+# the top.
 echo "== machine settings (~/.config/dotfiles/config)"
-CONF=$HOME/.config/dotfiles/config
 if [[ -z ${PDIR_ABS:-} && -f $IDENTITY ]]; then
   PDIR_ABS=$(sed -n 's/^--when\.repositories = \["\(.*\)"\]$/\1/p' "$IDENTITY" | head -1)
   PDIR_ABS=${PDIR_ABS/#\~/$HOME}
   [[ $PDIR_ABS == */path/to/* ]] && PDIR_ABS=''   # still the template placeholder
 fi
 if (( DRY )); then
-  echo "+ write $CONF (DOTFILES_DIR=$REPO${PDIR_ABS:+, DOTFILES_PERSONAL_DIR=$PDIR_ABS})"
+  echo "+ write $CONF (DOTFILES_DIR=$REPO${PDIR_ABS:+, DOTFILES_PERSONAL_DIR=$PDIR_ABS}${SSD_DIR:+, DOTFILES_SSD_DIR=$SSD_DIR}${DOCKER_HOST_ALIAS:+, DOTFILES_DOCKER_HOST=$DOCKER_HOST_ALIAS})"
 else
   mkdir -p "${CONF%/*}"
   {
     echo "# Written by install.sh, read by zshrc. Re-run install.sh to update."
     printf 'DOTFILES_DIR=%q\n' "$REPO"
     [[ -n ${PDIR_ABS:-} ]] && printf 'DOTFILES_PERSONAL_DIR=%q\n' "$PDIR_ABS"
+    if [[ -n $SSD_DIR ]]; then printf 'DOTFILES_SSD_DIR=%q\n' "$SSD_DIR"; fi
+    if [[ -n $DOCKER_HOST_ALIAS ]]; then printf 'DOTFILES_DOCKER_HOST=%q\n' "$DOCKER_HOST_ALIAS"; fi
   } > "$CONF.tmp"
   if cmp -s "$CONF.tmp" "$CONF"; then rm -f "$CONF.tmp"; echo "ok   $CONF (unchanged)"
   else mv "$CONF.tmp" "$CONF"; echo "ok   wrote $CONF"; fi

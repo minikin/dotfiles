@@ -37,7 +37,7 @@ T3 Code opens theme files with `O_NOFOLLOW` and ignores symlinks, so `install.sh
 
 ## Synced settings and voice dictionary
 
-On every run, `./install.sh` reapplies the server and client preferences listed below. Edit the fragments to change which values are synced. Settings outside the fragments, such as worktree roots, provider instances, and microphone selection, keep their local values, and extra local `favorites` are preserved after the five pinned models.
+On every run, `./install.sh` reapplies the server and client preferences listed below. Edit the fragments to change which values are synced. Settings outside the fragments, such as provider instances and microphone selection, keep their local values. The worktree root (`worktreesDirectory`) is set only when `DOTFILES_SSD_DIR` is, see [External SSD on two Macs](external-ssd.md), and extra local `favorites` are preserved after the five pinned models.
 
 | Fragment | Target | What it sets |
 | --- | --- | --- |

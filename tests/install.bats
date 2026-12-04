@@ -209,7 +209,7 @@ JSON
   jq -e '[.hooks.Stop[].hooks[].command] | index("~/.claude/notify.sh")' "$s"
   jq -e '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command == "~/.claude/guard-push.sh"' "$s"
   jq -e '[.hooks.SessionStart[].hooks[].command] | index("~/.claude/session-context.sh")' "$s"
-  jq -e '.hooks.PostToolUse[0].hooks[0].command == "my-linter"' "$s"
+  jq -e '[.hooks.PostToolUse[].hooks[].command] | index("my-linter") != null' "$s"
 }
 
 @test "install: re-running does not duplicate hooks" {
@@ -222,7 +222,7 @@ JSON
   s=$(SETTINGS)
   frag="$DOTFILES/claude/settings.fragment.json"
   jq -e --slurpfile f "$frag" '.hooks == $f[0].hooks' "$s"
-  jq -e '(.hooks.Stop | length) == 1 and (.hooks.PreToolUse | length) == 1' "$s"
+  jq -e '(.hooks.Stop | length) == 2 and (.hooks.PreToolUse | length) == 2' "$s"
 }
 
 @test "install: parent dir already linked into the repo is left alone" {
@@ -1600,4 +1600,59 @@ EOF
   DOTFILES_T3_THEME=ink-meridian-primary run_install
   [ "$status" -eq 1 ]
   [[ $output == *"skip T3 Code config: $udir is not a directory"* ]] || false
+}
+
+@test "install: Codex hooks keep prior event order and merge once without editing trust" {
+  mkdir -p "$HOME/.codex"
+  dest="$HOME/.codex/hooks.json"
+  printf '# Owner trust settings\n' >"$HOME/.codex/config.toml"
+  cat >"$dest" <<'JSON'
+{"hooks":{
+  "SessionStart":[{"hooks":[{"type":"command","command":"z-existing"}]},
+                  {"hooks":[{"type":"command","command":"a-existing"}]}],
+  "SubagentStart":[{"hooks":[{"type":"command","command":"my-subagent-hook"}]}]
+}}
+JSON
+  run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *'run /hooks to review and trust'* ]] || false
+  jq -e --slurpfile f "$DOTFILES/codex/hooks.fragment.json" '
+    [.hooks.SessionStart[].hooks[].command] ==
+      ["z-existing","a-existing","~/.config/dotfiles/shipwright-hook.sh"] and
+    .hooks.SubagentStart[0].hooks[0].command == "my-subagent-hook" and
+    .hooks.PreToolUse == $f[0].hooks.PreToolUse and
+    .hooks.PostToolUse == $f[0].hooks.PostToolUse and
+    .hooks.Stop == $f[0].hooks.Stop
+  ' "$dest"
+  before=$(count_backups)
+  run_install
+  [ "$status" -eq 0 ]
+  [ "$(count_backups)" -eq "$before" ]
+  [ "$(cat "$HOME/.codex/config.toml")" = '# Owner trust settings' ]
+}
+
+@test "install: invalid Codex hooks JSON survives an install failure" {
+  mkdir -p "$HOME/.codex"
+  dest="$HOME/.codex/hooks.json"
+  printf '{malformed\n' >"$dest"
+  run_install
+  [ "$status" -eq 1 ]
+  [[ $output == *'Codex hooks merge failed'* ]] || false
+  [ "$(cat "$dest")" = '{malformed' ]
+}
+
+@test "install: every bundled Claude and Codex handler has an explicit timeout" {
+  for file in claude/settings.fragment.json codex/hooks.fragment.json; do
+    jq -e 'all(.hooks[][] .hooks[]; (.timeout | type == "number" and . > 0))' "$DOTFILES/$file"
+  done
+}
+
+@test "install: Claude updates bundled timeouts without duplicating legacy hook entries" {
+  mkdir -p "$HOME/.claude"
+  jq '.hooks[][] .hooks[] |= del(.timeout)' "$DOTFILES/claude/settings.fragment.json" >"$(SETTINGS)"
+  run_install
+  [ "$status" -eq 0 ]
+  jq -e --slurpfile f "$DOTFILES/claude/settings.fragment.json" '
+    .hooks | to_entries | all(.[]; (.key as $k | (.value | sort) == ($f[0].hooks[$k] | sort)))
+  ' "$(SETTINGS)"
 }

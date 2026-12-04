@@ -1,0 +1,50 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.config/dotfiles/shipwright-hook.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.config/dotfiles/shipwright-hook.sh",
+            "timeout": 30
+          }
+        ],
+        "matcher": "Bash|apply_patch"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.config/dotfiles/shipwright-hook.sh",
+            "timeout": 30
+          }
+        ],
+        "matcher": "apply_patch"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.config/dotfiles/shipwright-hook.sh",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

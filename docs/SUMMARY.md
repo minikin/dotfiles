@@ -20,12 +20,14 @@
 - [Claude Code](guides/claude-code.md)
 - [T3 Code](guides/t3-code.md)
 - [Agent rules for Claude, Codex and agy](guides/agent-rules.md)
+- [Add Shipwright to a project](guides/shipwright.md)
 - [Updating](guides/updating.md)
 
 # Reference
 
 - [install.sh](reference/install-sh.md)
 - [Shell commands](reference/shell-commands.md)
+- [Shipwright](reference/shipwright.md)
 - [Keybindings](reference/keybindings.md)
 - [jj config](reference/jj-config.md)
 - [Files](reference/files.md)

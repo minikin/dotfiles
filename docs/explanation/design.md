@@ -260,3 +260,19 @@ a tab that opens in `~` starts no subprocess for them. `custom.jj` runs one
 jj command instead of a `when` check plus the command, and `RPROMPT` is
 empty because `starship.toml` has no right side, which saves a starship run
 on every prompt.
+
+## Shipwright
+
+Projects opt in with their own gate commands and protected paths. The owner
+trusts the config hash before commands can run. The hash also covers the
+local gate scripts in `.agents/shipwright/`, because the config only names
+them. Trust belongs to the repository rather than a worktree, so parallel
+agents in new worktrees inherit it while a different clone does not. A task
+retains that hash and its gate list so changes to the config or its scripts
+need renewed owner trust.
+
+Design approval follows the design artifact. Gate and final review
+evidence follow a clean Git tree. The final audit checks the full task
+commit range so a later revert cannot hide a violation.
+
+See the [Shipwright reference](../reference/shipwright.md).

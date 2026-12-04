@@ -40,13 +40,13 @@ just check       # lint, tests, the secret scan and the commit check, the same a
 
 | Recipe         | Runs                                                                                      |
 | -------------- | ----------------------------------------------------------------------------------------- |
-| `just lint`    | `shellcheck` on `install.sh`, `claude/*.sh`, `scripts/*.sh`, `codex/*.sh` and `bin/*`, a check that every bats `[[ ]]` and `!` assert ends in `\|\| false`, `zsh -n` on every zsh file including `agy/*.zsh`, `docker compose config -q` on `infra/compose.yaml` when Docker is installed, `lychee --offline` on every Markdown file in the repo, `scripts/check-brewfile.sh`, `scripts/check-prose.sh`, and `actionlint` when it is installed. |
+| `just lint`    | `shellcheck` on `install.sh`, `claude/*.sh`, `scripts/*.sh`, `codex/*.sh`, `bin/*` and `agents/shipwright/hooks/*.sh`, a check that every bats `[[ ]]` and `!` assert ends in `\|\| false`, `zsh -n` on every zsh file including `agy/*.zsh`, `docker compose config -q` on `infra/compose.yaml` when Docker is installed, `lychee --offline` on every Markdown file in the repo, `scripts/check-brewfile.sh`, `scripts/check-prose.sh`, and `actionlint` when it is installed. |
 | `just test`    | `bats tests`.                                                                             |
 | `just secrets` | `scripts/check-secrets.sh`, then `gitleaks dir . --config .gitleaks.toml` when gitleaks is installed. |
 | `just commits` | `scripts/check-commits.sh`: every non-merge commit subject in `origin/main..HEAD` (or the range given, `just commits <range>`) follows Conventional Commits. |
 | `just check`   | All four.                                                                                 |
 | `just drift`   | Read-only: compares each file `install.sh` links with the repo copy. Not part of `check`. |
-| `just test-bash32` | `tests/drift.bats`, `tests/statusline.bats`, `tests/install.bats`, `tests/hooks.bats`, `tests/t3-server-setup.bats` and `tests/gh.bats` with `/bin/bash` 3.2 first on `PATH`. bats starts with `env bash`, so plain `bats` runs on Homebrew's bash 5 even from `/bin/bash`. CI runs it. |
+| `just test-bash32` | `tests/drift.bats`, `tests/statusline.bats`, `tests/install.bats`, `tests/hooks.bats`, `tests/shipwright.bats`, `tests/t3-server-setup.bats` and `tests/gh.bats` with `/bin/bash` 3.2 first on `PATH` by default. Set `BASH32` to the absolute path of another Bash 3.2 binary. bats starts with `env bash`, so plain `bats` runs on Homebrew's bash 5 even from `/bin/bash`. CI runs it. |
 | `just doctor`  | Read-only health check of this machine: `just drift`, `agent-preflight`, `brew bundle check --no-upgrade` (on Linux, of the `scripts/linux-brewfile.sh` subset), and a pointer to `remote-check`. Exits 1 when preflight or brew fails. |
 
 CI runs two jobs on every push to `main` and every pull request:
@@ -70,7 +70,7 @@ The tests are bats suites in `tests/`, one per area: `install.bats`,
 `jj.bats`, `sign.bats`, `drift.bats`, `statusline.bats`, `infra.bats`,
 `reload.bats`, `navi.bats`, `commits.bats`, `hooks.bats`, `where.bats`,
 `rules.bats`, `agy-guard.bats`, `preflight.bats`, `codex.bats`, `lint.bats`,
-`doctor.bats`, `update.bats`, `devvm.bats`, `t3-server-setup.bats`, `review-prs.bats` and `gh.bats`. Each test calls the helpers in
+`doctor.bats`, `update.bats`, `devvm.bats`, `t3-server-setup.bats`, `review-prs.bats`, `shipwright.bats` and `gh.bats`. Each test calls the helpers in
 `tests/helpers.bash`, and those helpers are what keep a test run away from
 your machine:
 

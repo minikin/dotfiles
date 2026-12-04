@@ -22,6 +22,9 @@ regexes = [
   '''@(example\.(com|org|net)|[A-Za-z0-9.-]+\.example|users\.noreply\.github\.com)$''',
   '''^git@(github|gitlab)\.com$''',
 ]
+[[rules.allowlists]]
+description = "Upstream MIT attribution in the provenanced Kubernetes skill"
+paths = ['''^agents/skills/kubernetes-skill/LICENSE$''']
 
 [[rules]]
 id = "home-path"

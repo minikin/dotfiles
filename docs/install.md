@@ -319,7 +319,10 @@ hand:
 - `~/.claude/settings.json`, restored from its `.bak-*` copy or edited to
   drop `statusLine`, `env.JJ_EDITOR`, `preferredNotifChannel`, the jj
   permission entries and the `hooks` entries that run `~/.claude/notify.sh`,
-  `~/.claude/guard-push.sh` and `~/.claude/session-context.sh`
+  `~/.claude/guard-push.sh`, `~/.claude/session-context.sh` and
+  `~/.config/dotfiles/shipwright-hook.sh`
+- the entries for `~/.config/dotfiles/shipwright-hook.sh` in
+  `~/.codex/hooks.json`
 - `~/.config/jj/conf.d/identity.toml`, `~/.config/dotfiles/config`,
   the per-repo files `sign-as` wrote under `~/.config/jj/repos/`,
   `~/.config/git/allowed_signers` and `~/.config/git/personal.gitconfig`

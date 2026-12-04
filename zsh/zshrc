@@ -53,6 +53,9 @@ _cached_init zoxide init zsh
 
 # Machine settings written by install.sh: DOTFILES_DIR, DOTFILES_PERSONAL_DIR (optional)
 [[ -f ~/.config/dotfiles/config ]] && { set -a; source ~/.config/dotfiles/config; set +a; }
+# install.sh reads these two from the environment as new values, so a shell must not hand the
+# saved ones back to it. ssd.zsh reads the config file itself.
+typeset +x DOTFILES_SSD_DIR DOTFILES_DOCKER_HOST 2>/dev/null
 
 # mise: per-directory tool versions + env vars (mise.toml).
 # Claude Code inherits PATH from the shell that launches it, so `cd` (or jwc) first.

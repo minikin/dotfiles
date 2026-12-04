@@ -43,6 +43,9 @@ without changing anything.
 | `DOTFILES_LSREGISTER` | Path to macOS `lsregister` used by `scripts/configure-openinterminal.sh`. Empty in tests skips LaunchServices registration. | `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister` |
 | `DOTFILES_OIT_POLL_SLEEP` | Seconds `scripts/configure-openinterminal.sh` waits between container checks after launching `OpenInTerminal.app`. Tests set `0`. | `0.5` |
 | `DOTFILES_T3_THEME` | Theme ID written to `~/.t3/userdata/settings.json` (any `t3/themes/<id>.json` theme or a built-in T3 theme). | Unset on macOS, `env-remote` on Linux when `defaultTheme` is unset or empty and `desktop-settings.json` is absent. |
+| `DOTFILES_SSD_DIR` | Mount point of the external drive this Mac keeps worktrees and the cargo home on, for example `/Volumes/ExtremeSSD`. Absolute or starting with `~`, not `/`. Saved in `~/.config/dotfiles/config`, so later runs keep it. See [External SSD on two Macs](../guides/external-ssd.md). | Unset keeps the saved value. Empty removes it and leaves T3's `worktreesDirectory` as it is. |
+| `DOTFILES_DOCKER_HOST` | ssh host alias whose Docker this Mac uses, for example `macbook2`. The script creates a docker context of that name with `host=ssh://<alias>` and makes it current. Two to 63 letters, digits, `.`, `_` or `-`, starting with a letter or digit, and not `default`. Saved like `DOTFILES_SSD_DIR`. | Unset keeps the saved value. Empty removes it and leaves the current docker context. |
+| `DOTFILES_SSD_MOUNT_CHECK` | `0` accepts any existing folder as the mounted drive, in `install.sh` and `ssd.zsh`. The tests set it, since their temporary folders are not mount points. | `1`: the folder must be a mount point. |
 
 `DOTFILES_NAME` is the switch. With it set, all six values come from the
 environment and a missing one is an empty answer. An empty `DOTFILES_EMAIL`
@@ -57,6 +60,15 @@ at all. Only one of them prints
 and exits 2 before anything is written. `DOTFILES_PERSONAL_KEY` is read only
 when both are set.
 
+A relative `DOTFILES_SSD_DIR` or `/` prints `DOTFILES_SSD_DIR must be an
+absolute path other than /`, and a `DOTFILES_DOCKER_HOST` that is not a plain
+alias prints
+`DOTFILES_DOCKER_HOST must be an ssh host alias`. Both exit 2 before anything
+is written. Unlike the identity variables, these two are read on every run.
+The saved values are read from the config file as text, never sourced.
+`zsh/zshrc` does not export them, so a shell opened before a change cannot
+hand an old value back to the next run.
+
 ## Steps
 
 The script prints a `==` header before each step.
@@ -66,20 +78,22 @@ The script prints a `==` header before each step.
 | 0    | `== brew bundle`             | Only with `--brew` or `--all`: installs everything in the `Brewfile`, then runs `rustup default stable` when Homebrew's rustup has no default toolchain. |
 | 1    | `== symlinks`                | Links each repo file below into `$HOME`, then moves Ghostty's macOS config aside.               |
 | 2    | `== .zprofile`               | Appends `zsh/zprofile.snippet` to `~/.zprofile` if the mise shims line is missing, and the keg-only rustup `PATH` line if an older snippet has none. |
-| 3    | `== .zshenv`                 | Appends `zsh/zshenv.snippet` to `~/.zshenv` if its marker line is missing.                       |
-| 4    | `== Claude Code settings`    | Merges `claude/settings.fragment.json` into `~/.claude/settings.json`.                           |
-| 5    | `== Codex hooks` | Merges `codex/hooks.fragment.json` into `~/.codex/hooks.json`. |
-| 6    | `== agy hooks`               | Merges `agy/hooks.fragment.json` into `~/.gemini/config/hooks.json`.                             |
-| 7    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
-| 8    | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. |
-| 9    | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
-| 10   | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
-| 11   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, with a second identity, `DOTFILES_PERSONAL_DIR`. |
-| 12   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
-| 13   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
-| 14   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
-| 15   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
-| 16   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
+| 3    | `== .zshenv`                 | Appends `zsh/zshenv.snippet` and the `ssd.zsh` source line to `~/.zshenv`, each only if its marker line is missing. |
+| 4    | `== external SSD`            | With `DOTFILES_SSD_DIR` mounted: creates `worktrees` and `cargo-home` on the drive and links `cargo-home/config.toml` and `cargo-home/credentials.toml` to their `~/.cargo` copies when the drive has none, since cargo reads its user config and registry tokens only from `CARGO_HOME`. The drive counts as mounted when its `stat` device differs from that of `$HOME`, so a folder left at the mount path on the internal disk does not, and a subfolder of the drive does. Warns when it is not mounted, prints `skip` without it. |
+| 5    | `== Docker on <alias>`       | Only with `DOTFILES_DOCKER_HOST`: creates the docker context with `host=ssh://<alias>` if missing and makes it current. An existing context of that name with another endpoint stops the install with exit 2 before anything is written. With OrbStack installed it runs `orb config set docker.set_context false`, since OrbStack otherwise switches the context back to `orbstack` whenever it starts. Warns when `DOCKER_HOST` or `DOCKER_CONTEXT` is set, because either overrides the current context. Skipped without the `docker` CLI. |
+| 6    | `== Claude Code settings`    | Merges `claude/settings.fragment.json` into `~/.claude/settings.json`.                           |
+| 7    | `== Codex hooks` | Merges `codex/hooks.fragment.json` into `~/.codex/hooks.json`. |
+| 8    | `== agy hooks`               | Merges `agy/hooks.fragment.json` into `~/.gemini/config/hooks.json`.                             |
+| 9    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
+| 10   | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. With `DOTFILES_SSD_DIR` it also sets `worktreesDirectory` to `<drive>/worktrees`, and `--dry-run` prints that value. |
+| 11   | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
+| 12   | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
+| 13   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, when set, `DOTFILES_PERSONAL_DIR`, `DOTFILES_SSD_DIR` and `DOTFILES_DOCKER_HOST`. |
+| 14   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
+| 15   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
+| 16   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
+| 17   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
+| 18   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
 
 ## Linked files
 
@@ -93,6 +107,7 @@ The script prints a `==` header before each step.
 | `zsh/navi.zsh`           | `~/.config/zsh/navi.zsh`              |
 | `zsh/reload.zsh`         | `~/.config/zsh/reload.zsh`            |
 | `zsh/remote.zsh`         | `~/.config/zsh/remote.zsh`            |
+| `zsh/ssd.zsh`            | `~/.config/zsh/ssd.zsh`               |
 | `navi/` (directory)      | `~/.local/share/navi/cheats/dotfiles` |
 | `infra/compose.yaml`     | `~/.config/devinfra/compose.yaml`     |
 | `starship/starship.toml` | `~/.config/starship.toml`             |
@@ -160,7 +175,7 @@ appends an empty line and the contents of `zsh/zprofile.snippet`:
 # interactive shells get full `mise activate` from .zshrc
 # /opt/homebrew on macOS, Linuxbrew's prefix on Linux, plus Homebrew's keg-only rustup. Missing ones are left out.
 typeset -U path
-path=(/opt/homebrew/{bin,sbin}(N) /home/linuxbrew/.linuxbrew/{bin,sbin}(N) {/opt/homebrew,/home/linuxbrew/.linuxbrew}/opt/rustup/bin(N) $HOME/.cargo/bin(N) $path)
+path=(/opt/homebrew/{bin,sbin}(N) /home/linuxbrew/.linuxbrew/{bin,sbin}(N) {/opt/homebrew,/home/linuxbrew/.linuxbrew}/opt/rustup/bin(N) ${CARGO_HOME:-$HOME/.cargo}/bin(N) $path)
 if (( $+commands[mise] )); then eval "$(mise activate zsh --shims)"; fi
 ```
 
@@ -186,6 +201,24 @@ starts a zsh that is neither a login nor an interactive shell, so it reads
 `~/.zshenv` and nothing else, see
 [Phone access with Moshi](../guides/phone-access.md). The append happens
 once, like the `~/.zprofile` one.
+
+A second block, marked `dotfiles: external SSD`, is appended the same way:
+
+```zsh
+# dotfiles: external SSD (CARGO_HOME on DOTFILES_SSD_DIR while it is mounted)
+[[ -r $HOME/.config/zsh/ssd.zsh ]] && source $HOME/.config/zsh/ssd.zsh
+```
+
+`ssd.zsh` reads `~/.config/dotfiles/config` itself, because `~/.zshenv` runs
+before `zshrc` loads it. When `$DOTFILES_SSD_DIR/cargo-home` exists and the
+drive is mounted (the same device test against `$HOME` as step 4, with the
+`zstat` builtin), it exports `CARGO_HOME` there and puts `$CARGO_HOME/bin` first on
+`PATH`. The `.zprofile` snippet adds `${CARGO_HOME:-$HOME/.cargo}/bin`, so
+login shells keep the drive's `bin` ahead of `~/.cargo/bin`. With the drive
+unplugged it unsets a `CARGO_HOME` inherited from a parent that pointed at the
+drive and drops its `bin` from `PATH`, so cargo uses `~/.cargo`. Any other
+`CARGO_HOME` stays. The block is appended on every Mac and does nothing
+without `DOTFILES_SSD_DIR`.
 
 ### `~/.claude/settings.json`
 
@@ -408,18 +441,23 @@ real file holds an absolute path where the example above shows the template's
 ### `~/.config/dotfiles/config`
 
 Written on every run, also when `identity.toml` already exists. `zsh/zshrc`
-sources it with `set -a`, so both values are exported to every shell.
+sources it with `set -a`, so every value is exported to every shell, except
+`DOTFILES_SSD_DIR` and `DOTFILES_DOCKER_HOST`, which it unexports again.
 
 ```sh
 # Written by install.sh, read by zshrc. Re-run install.sh to update.
 DOTFILES_DIR=/Users/<you>/src/dotfiles
 DOTFILES_PERSONAL_DIR=/Users/<you>/src/personal
+DOTFILES_SSD_DIR=/Volumes/ExtremeSSD
+DOTFILES_DOCKER_HOST=macbook2
 ```
 
 | Variable                | Value                                                       | Written when |
 | ----------------------- | ----------------------------------------------------------- | ------------ |
 | `DOTFILES_DIR`          | The directory `install.sh` runs from, wherever the repo was cloned. | always |
 | `DOTFILES_PERSONAL_DIR` | The second identity's folder as an absolute path. On this run's answers: `$HOME/...` when the resolved folder is inside the resolved `$HOME`, otherwise the resolved path. On later runs: the `--when.repositories` line in `identity.toml` with `~` expanded to `$HOME`. | there is a second identity |
+| `DOTFILES_SSD_DIR`      | `DOTFILES_SSD_DIR` from this run without trailing `/` characters, or the saved value when the variable is unset. | it is non-empty |
+| `DOTFILES_DOCKER_HOST`  | `DOTFILES_DOCKER_HOST` from this run, or the saved value when the variable is unset. | it is non-empty |
 
 The template's placeholder folder `~/path/to/personal-repos` is never written
 as `DOTFILES_PERSONAL_DIR`. Values are quoted with `printf %q`. The new

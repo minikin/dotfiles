@@ -19,6 +19,7 @@
 - [Saved workflows (navi)](guides/workflows.md)
 - [Claude Code](guides/claude-code.md)
 - [T3 Code](guides/t3-code.md)
+- [External SSD on two Macs](guides/external-ssd.md)
 - [Agent rules for Claude, Codex and agy](guides/agent-rules.md)
 - [Add Shipwright to a project](guides/shipwright.md)
 - [Updating](guides/updating.md)

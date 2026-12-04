@@ -1656,3 +1656,182 @@ JSON
     .hooks | to_entries | all(.[]; (.key as $k | (.value | sort) == ($f[0].hooks[$k] | sort)))
   ' "$(SETTINGS)"
 }
+
+# fake_docker: a docker CLI that logs every call and keeps contexts as files under DOCKER_CONFIG.
+fake_docker() {
+  stubs="$BATS_TEST_TMPDIR/stubs"
+  mkdir -p "$stubs"
+  cat > "$stubs/docker" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$DOCKER_LOG"
+state=$DOCKER_CONFIG/stub
+mkdir -p "$state"
+case "$1 $2" in
+  "context inspect") [[ -e $state/ctx-$3 ]] && cat "$state/ctx-$3" ;;
+  "context create") echo "${7#host=}" > "$state/ctx-$3" ;;
+  "context show") cat "$state/current" 2>/dev/null || echo default ;;
+  "context use") echo "$3" > "$state/current" ;;
+esac
+STUB
+  chmod +x "$stubs/docker"
+  # The real orb CLI would start OrbStack on this machine.
+  printf '#!/bin/bash\necho "$*" >> "%s"\n[[ $1 == config && $2 == show ]] && echo "docker.set_context: ${ORB_SET_CONTEXT:-false}"\nexit 0\n' "$BATS_TEST_TMPDIR/orb.log" > "$stubs/orb"
+  chmod +x "$stubs/orb"
+  export DOCKER_LOG="$BATS_TEST_TMPDIR/docker.log"
+  export PATH="$stubs:$PATH"
+}
+
+@test "install: DOTFILES_SSD_DIR creates the drive folders, points T3 worktrees there and is kept on re-run" {
+  export DOTFILES_SSD_MOUNT_CHECK=0
+  ssd="$BATS_TEST_TMPDIR/Volumes/Drive"
+  mkdir -p "$ssd"
+  DOTFILES_SSD_DIR="$ssd//" run_install
+  [ "$status" -eq 0 ]
+  [ -d "$ssd/worktrees" ] && [ -d "$ssd/cargo-home" ]
+  jq -e --arg w "$ssd/worktrees" '.worktreesDirectory == $w and .fastWorktreeCheckout == true' "$HOME/.t3/userdata/settings.json" >/dev/null
+  grep -qx "DOTFILES_SSD_DIR=$ssd" "$HOME/.config/dotfiles/config"
+  run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"ok   $ssd/worktrees"* ]] || false
+  grep -qx "DOTFILES_SSD_DIR=$ssd" "$HOME/.config/dotfiles/config"
+  DOTFILES_SSD_DIR='' run_install
+  [ "$status" -eq 0 ]
+  ! grep -q DOTFILES_SSD_DIR "$HOME/.config/dotfiles/config" || false
+  [[ $output == *"skip no DOTFILES_SSD_DIR"* ]] || false
+}
+
+@test "install: a folder left at the mount path is not taken for the drive" {
+  ssd="$BATS_TEST_TMPDIR/Volumes/Drive"
+  mkdir -p "$ssd"
+  DOTFILES_SSD_DIR="$ssd" run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"$ssd is not mounted"* ]] || false
+  [ ! -e "$ssd/worktrees" ] && [ ! -e "$ssd/cargo-home" ]
+  jq -e --arg w "$ssd/worktrees" '.worktreesDirectory == $w' "$HOME/.t3/userdata/settings.json" >/dev/null
+}
+
+@test "install: the drive's cargo home links ~/.cargo/config.toml and credentials.toml and keeps its own" {
+  export DOTFILES_SSD_MOUNT_CHECK=0
+  ssd="$BATS_TEST_TMPDIR/Volumes/Drive"
+  mkdir -p "$ssd" "$HOME/.cargo"
+  printf '[build]\nrustc-wrapper = "sccache"\n' > "$HOME/.cargo/config.toml"
+  printf '[registry]\ntoken = "test"\n' > "$HOME/.cargo/credentials.toml"
+  DOTFILES_SSD_DIR="$ssd" run_install
+  [ "$status" -eq 0 ]
+  [[ $ssd/cargo-home/config.toml -ef $HOME/.cargo/config.toml ]] || false
+  [ -L "$ssd/cargo-home/credentials.toml" ]
+  rm "$ssd/cargo-home/config.toml"
+  printf 'own\n' > "$ssd/cargo-home/config.toml"
+  run_install
+  [ "$status" -eq 0 ]
+  [ "$(cat "$ssd/cargo-home/config.toml")" = own ]
+}
+
+@test "install: bad DOTFILES_SSD_DIR or DOTFILES_DOCKER_HOST values are rejected before any change" {
+  for bad in Volumes/Drive / //; do
+    DOTFILES_SSD_DIR=$bad run_install
+    [ "$status" -eq 2 ]
+    [[ $output == *"must be an absolute path other than /"* ]] || false
+  done
+  for bad in 'host; rm -rf /' m default; do
+    DOTFILES_DOCKER_HOST=$bad run_install
+    [ "$status" -eq 2 ]
+    [[ $output == *"must be an ssh host alias"* ]] || false
+  done
+  [ ! -e "$HOME/.zshrc" ]
+}
+
+@test "install: the saved config is read as data and never run" {
+  mkdir -p "$HOME/.config/dotfiles"
+  printf 'DOTFILES_SSD_DIR=$(touch %s/pwned)/x\n' "$BATS_TEST_TMPDIR" > "$HOME/.config/dotfiles/config"
+  run_install --dry-run
+  [ ! -e "$BATS_TEST_TMPDIR/pwned" ]
+  printf 'DOTFILES_SSD_DIR=/Volumes/My\\ Drive\n' > "$HOME/.config/dotfiles/config"
+  run_install --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *"DOTFILES_SSD_DIR=/Volumes/My Drive"* ]] || false
+}
+
+@test "install: without DOTFILES_SSD_DIR, T3 worktreesDirectory is left as the user set it" {
+  mkdir -p "$HOME/.t3/userdata"
+  printf '{"worktreesDirectory":"/elsewhere"}' > "$HOME/.t3/userdata/settings.json"
+  run_install
+  [ "$status" -eq 0 ]
+  jq -e '.worktreesDirectory == "/elsewhere"' "$HOME/.t3/userdata/settings.json" >/dev/null
+}
+
+@test "install: zsh puts CARGO_HOME on the drive only while it is mounted, also in login shells" {
+  ssd="$BATS_TEST_TMPDIR/Volumes/Drive"
+  mkdir -p "$ssd/cargo-home/bin" "$HOME/.cargo/bin"
+  DOTFILES_SSD_MOUNT_CHECK=0 DOTFILES_SSD_DIR="$ssd" run_install
+  [ "$status" -eq 0 ]
+  [ "$(grep -c 'dotfiles: external SSD' "$HOME/.zshenv")" -eq 1 ]
+  run env -i HOME="$HOME" DOTFILES_SSD_MOUNT_CHECK=0 zsh -c 'print -r -- "$CARGO_HOME|$path[1]|${DOTFILES_SSD_DIR-unset}"'
+  [ "$status" -eq 0 ]
+  [ "$output" = "$ssd/cargo-home|$ssd/cargo-home/bin|unset" ]
+  run env -i HOME="$HOME" DOTFILES_SSD_MOUNT_CHECK=0 zsh -lc 'print -r -- ${path[(i)$CARGO_HOME/bin]} ${path[(i)$HOME/.cargo/bin]}'
+  [ "$status" -eq 0 ]
+  read -r drive_idx home_idx <<<"$output"
+  (( drive_idx < home_idx ))
+  # Mount check on: the temp folder shares its parent's device, as a folder left after unplugging does.
+  run env -i HOME="$HOME" CARGO_HOME="$ssd/cargo-home" PATH="$ssd/cargo-home/bin:/usr/bin:/bin" zsh -c 'print -r -- "${CARGO_HOME-unset}|$PATH"'
+  [ "$status" -eq 0 ]
+  [[ $output == "unset|"* ]] || false
+  [[ $output != *"$ssd/cargo-home/bin"* ]] || false
+  run env -i HOME="$HOME" CARGO_HOME=/opt/mine zsh -c 'print -r -- "$CARGO_HOME"'
+  [ "$output" = /opt/mine ]
+}
+
+@test "install: DOTFILES_DOCKER_HOST creates an ssh docker context once and makes it current" {
+  fake_docker
+  DOTFILES_DOCKER_HOST=macbook2 run_install
+  [ "$status" -eq 0 ]
+  grep -qx 'context create macbook2 --description Docker on macbook2 over ssh --docker host=ssh://macbook2' "$DOCKER_LOG"
+  grep -qx 'context use macbook2' "$DOCKER_LOG"
+  grep -qx 'DOTFILES_DOCKER_HOST=macbook2' "$HOME/.config/dotfiles/config"
+  : > "$DOCKER_LOG"
+  DOCKER_HOST=tcp://elsewhere:2375 run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"ok   docker context macbook2 in use"* ]] || false
+  [[ $output == *"warn DOCKER_HOST=tcp://elsewhere:2375 in this shell overrides the docker context"* ]] || false
+  ! grep -q 'context create\|context use' "$DOCKER_LOG" || false
+}
+
+@test "install: DOTFILES_DOCKER_HOST stops OrbStack from taking the docker context back" {
+  fake_docker
+  ORB_SET_CONTEXT=true DOTFILES_DOCKER_HOST=macbook2 run_install
+  [ "$status" -eq 0 ]
+  grep -qx 'config set docker.set_context false' "$BATS_TEST_TMPDIR/orb.log"
+  : > "$BATS_TEST_TMPDIR/orb.log"
+  run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"ok   OrbStack leaves the docker context alone"* ]] || false
+  ! grep -q 'config set' "$BATS_TEST_TMPDIR/orb.log" || false
+}
+
+@test "install: an existing docker context with another endpoint is never selected" {
+  fake_docker
+  mkdir -p "$DOCKER_CONFIG/stub"
+  echo unix:///var/run/docker.sock > "$DOCKER_CONFIG/stub/ctx-macbook2"
+  DOTFILES_DOCKER_HOST=macbook2 run_install
+  [ "$status" -eq 2 ]
+  [[ $output == *"points at unix:///var/run/docker.sock, not ssh://macbook2"* ]] || false
+  ! grep -q 'context use' "$DOCKER_LOG" || false
+  [ ! -e "$HOME/.zshrc" ]
+}
+
+@test "install: --dry-run reports the SSD and docker steps without running them" {
+  export DOTFILES_SSD_MOUNT_CHECK=0
+  fake_docker
+  ssd="$BATS_TEST_TMPDIR/Volumes/Drive"
+  mkdir -p "$ssd"
+  DOTFILES_SSD_DIR="$ssd" DOTFILES_DOCKER_HOST=macbook2 run_install --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *"+ mkdir -p $ssd/worktrees"* ]] || false
+  [[ $output == *"+ set worktreesDirectory=$ssd/worktrees in $HOME/.t3/userdata/settings.json"* ]] || false
+  [[ $output == *"+ docker context create macbook2"* ]] || false
+  [[ $output == *"+ env -u DOCKER_HOST -u DOCKER_CONTEXT docker context use macbook2"* ]] || false
+  [[ $output == *"DOTFILES_SSD_DIR=$ssd, DOTFILES_DOCKER_HOST=macbook2"* ]] || false
+  ! grep -q 'context create\|context use' "$DOCKER_LOG" || false
+  [ ! -e "$ssd/worktrees" ] && [ ! -e "$HOME/.zshenv" ]
+}

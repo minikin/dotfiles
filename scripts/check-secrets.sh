@@ -12,7 +12,7 @@
 #       ${DOTFILES_DENYLIST:-~/.config/dotfiles/denylist.txt}
 #     Put your own name, employer and personal email there. It is never committed.
 #
-# Only file contents are scanned, so the result is deterministic.
+# Provenanced vendored LICENSE and NOTICE files may contain upstream attribution.
 # Prints file:line: reason for every hit and exits 1 if anything was found.
 set -euo pipefail
 
@@ -66,9 +66,16 @@ scan() {
   done < <(grep -nHIE -- "$1" "${files[@]}" || true)
 }
 
+vendored_attribution_file() {
+  local file=$1 provenance="${1%/*}/PROVENANCE.md"
+  [[ $file =~ ^agents/skills/[^/]+/(LICENSE|NOTICE)$ &&
+     ! -L $file && -f $provenance && ! -L $provenance ]]
+}
+
 # Emails need a second pass so allowed addresses on the same line don't hide real ones.
 while IFS= read -r hit; do
   file=${hit%%:*}
+  vendored_attribution_file "$file" && continue
   rest=${hit#*:}
   line=${rest%%:*}
   text=${rest#*:}

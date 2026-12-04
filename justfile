@@ -14,7 +14,7 @@ lint:
     set -euo pipefail
     shopt -s nullglob
     echo "== shellcheck"
-    shellcheck install.sh claude/*.sh scripts/*.sh codex/*.sh bin/*
+    shellcheck install.sh claude/*.sh scripts/*.sh codex/*.sh bin/* agents/shipwright/hooks/*.sh
     echo "== bats asserts"
     # bash 3.2 (macOS /usr/bin/env bash) ignores a failing [[ ]] or ! that is not a test's last command.
     if grep -nE '^[[:space:]]+(\[\[ .*\]\]|! .*)$' tests/*.bats | grep -v '|| false$'; then
@@ -45,18 +45,18 @@ lint:
 test:
     bats tests
 
-# Run the drift, statusline, install, hooks, t3-server-setup and gh suites under macOS's /bin/bash 3.2 (bats itself starts with env bash)
+# Run the drift, statusline, install, hooks, shipwright, t3-server-setup and gh suites under macOS's /bin/bash 3.2 (bats itself starts with env bash)
 test-bash32:
     #!/usr/bin/env bash
     set -euo pipefail
     shim=$(mktemp -d)
     trap 'rm -rf "$shim"' EXIT
-    ln -s /bin/bash "$shim/bash"
+    ln -s "${BASH32:-/bin/bash}" "$shim/bash"
     export PATH="$shim:$PATH"
     version=$(bash -c 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"')
     [[ $version == 3.2 ]] || { echo "test-bash32: bash on PATH is $version, not 3.2" >&2; exit 1; }
     echo "== bats under bash $(bash -c 'echo "$BASH_VERSION"')"
-    bats --print-output-on-failure tests/drift.bats tests/statusline.bats tests/install.bats tests/hooks.bats tests/t3-server-setup.bats tests/gh.bats
+    bats --print-output-on-failure tests/drift.bats tests/statusline.bats tests/install.bats tests/hooks.bats tests/shipwright.bats tests/t3-server-setup.bats tests/gh.bats
 
 # Scan for secrets and personal data
 secrets:

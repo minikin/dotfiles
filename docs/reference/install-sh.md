@@ -82,17 +82,18 @@ The script prints a `==` header before each step.
 | 4    | `== external SSD`            | With `DOTFILES_SSD_DIR` mounted: creates `worktrees` and `cargo-home` on the drive and links `cargo-home/config.toml` and `cargo-home/credentials.toml` to their `~/.cargo` copies when the drive has none, since cargo reads its user config and registry tokens only from `CARGO_HOME`. The drive counts as mounted when its `stat` device differs from that of `$HOME`, so a folder left at the mount path on the internal disk does not, and a subfolder of the drive does. Warns when it is not mounted, prints `skip` without it. |
 | 5    | `== Docker on <alias>`       | Only with `DOTFILES_DOCKER_HOST`: creates the docker context with `host=ssh://<alias>` if missing and makes it current. An existing context of that name with another endpoint stops the install with exit 2 before anything is written. With OrbStack installed it runs `orb config set docker.set_context false`, since OrbStack otherwise switches the context back to `orbstack` whenever it starts. Warns when `DOCKER_HOST` or `DOCKER_CONTEXT` is set, because either overrides the current context. Skipped without the `docker` CLI. |
 | 6    | `== Claude Code settings`    | Merges `claude/settings.fragment.json` into `~/.claude/settings.json`.                           |
-| 7    | `== agy hooks`               | Merges `agy/hooks.fragment.json` into `~/.gemini/config/hooks.json`.                             |
-| 8    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
-| 9    | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. With `DOTFILES_SSD_DIR` it also sets `worktreesDirectory` to `<drive>/worktrees`, and `--dry-run` prints that value. |
-| 10   | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
-| 11   | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
-| 12   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, when set, `DOTFILES_PERSONAL_DIR`, `DOTFILES_SSD_DIR` and `DOTFILES_DOCKER_HOST`. |
-| 13   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
-| 14   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
-| 15   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
-| 16   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
-| 17   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
+| 7    | `== Codex hooks` | Merges `codex/hooks.fragment.json` into `~/.codex/hooks.json`. |
+| 8    | `== agy hooks`               | Merges `agy/hooks.fragment.json` into `~/.gemini/config/hooks.json`.                             |
+| 9    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
+| 10   | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. With `DOTFILES_SSD_DIR` it also sets `worktreesDirectory` to `<drive>/worktrees`, and `--dry-run` prints that value. |
+| 11   | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
+| 12   | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
+| 13   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, when set, `DOTFILES_PERSONAL_DIR`, `DOTFILES_SSD_DIR` and `DOTFILES_DOCKER_HOST`. |
+| 14   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
+| 15   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
+| 16   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
+| 17   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
+| 18   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
 
 ## Linked files
 
@@ -130,6 +131,10 @@ The script prints a `==` header before each step.
 | `bin/devvm`              | `~/.local/bin/devvm`                  |
 | `bin/t3-server-setup`    | `~/.local/bin/t3-server-setup`        |
 | `bin/gh`                 | `~/.local/bin/gh`                     |
+| `bin/shipwright`         | `~/.local/bin/shipwright`             |
+| `agents/shipwright/hooks/dispatch.sh` | `~/.config/dotfiles/shipwright-hook.sh` |
+| `agents/shipwright/hooks/common.sh` | `~/.config/dotfiles/shipwright-common.sh` |
+| Shipwright and its stack skills under `agents/skills/` | Same names under `~/.agents/skills/`, `~/.claude/skills/` and `~/.codex/skills/` |
 
 Each link is an absolute symlink to the file in the checkout. For each
 destination:
@@ -224,7 +229,7 @@ The merge needs `jq`. Without it the script prints
 | ---------------------------- | ------------------------------------------------------------------------ |
 | `permissions.allow`          | Existing list plus the fragment's list, sorted and deduplicated (`unique`). |
 | `permissions.deny`           | Existing list plus the fragment's list, sorted and deduplicated.         |
-| `hooks.<event>`              | For each event in the fragment (`Notification`, `Stop`, `PreToolUse`): your matcher groups plus the fragment's, sorted and deduplicated. Events only you have are kept. |
+| `hooks.<event>`              | For each event in the fragment, the installer combines your matcher groups and the bundled ones, sorted and deduplicated. Bundled timeouts replace earlier copies of the same group. Events only you have are kept. |
 | Keys in the fragment         | Deep merge (`jq` `*`): the fragment's value wins. Today `env.JJ_EDITOR`, `statusLine` and `preferredNotifChannel`. |
 | Every other key              | Kept as it was.                                                          |
 
@@ -244,6 +249,14 @@ existing file is copied to `settings.json.bak-<stamp>` and the merged file
 replaces it with the old file's mode (read through a symlink, with BSD or GNU `stat`), and the script prints
 `updated (backup: <file>)`. With no
 `settings.json` at all it writes the merged fragment and prints `created`.
+
+### `~/.codex/hooks.json`
+
+The installer appends the Shipwright matcher groups from
+`codex/hooks.fragment.json` to each event. It leaves existing groups in
+order so their trust entries keep the same positions, and skips an exact
+match on rerun. In Codex, use `/hooks` to review and trust the new hooks.
+See [Shipwright](shipwright.md#hooks).
 
 ### `~/.gemini/config/hooks.json`
 

@@ -221,6 +221,33 @@ link agents/AGENTS.md         "$HOME/.config/dotfiles/AGENTS.md"   # agy include
 link agents/skills/review-prs "$HOME/.agents/skills/review-prs"
 link agents/skills/review-prs "$HOME/.claude/skills/review-prs"
 link agents/skills/review-prs "$HOME/.codex/skills/review-prs"
+link agents/skills/shipwright "$HOME/.agents/skills/shipwright"
+link agents/skills/shipwright "$HOME/.claude/skills/shipwright"
+link agents/skills/shipwright "$HOME/.codex/skills/shipwright"
+link agents/skills/beautiful-typescript "$HOME/.agents/skills/beautiful-typescript"
+link agents/skills/beautiful-typescript "$HOME/.claude/skills/beautiful-typescript"
+link agents/skills/beautiful-typescript "$HOME/.codex/skills/beautiful-typescript"
+link agents/skills/terraform-skill "$HOME/.agents/skills/terraform-skill"
+link agents/skills/terraform-skill "$HOME/.claude/skills/terraform-skill"
+link agents/skills/terraform-skill "$HOME/.codex/skills/terraform-skill"
+link agents/skills/terraform-style-guide "$HOME/.agents/skills/terraform-style-guide"
+link agents/skills/terraform-style-guide "$HOME/.claude/skills/terraform-style-guide"
+link agents/skills/terraform-style-guide "$HOME/.codex/skills/terraform-style-guide"
+link agents/skills/terraform-test "$HOME/.agents/skills/terraform-test"
+link agents/skills/terraform-test "$HOME/.claude/skills/terraform-test"
+link agents/skills/terraform-test "$HOME/.codex/skills/terraform-test"
+link agents/skills/refactor-module "$HOME/.agents/skills/refactor-module"
+link agents/skills/refactor-module "$HOME/.claude/skills/refactor-module"
+link agents/skills/refactor-module "$HOME/.codex/skills/refactor-module"
+link agents/skills/kubernetes-skill "$HOME/.agents/skills/kubernetes-skill"
+link agents/skills/kubernetes-skill "$HOME/.claude/skills/kubernetes-skill"
+link agents/skills/kubernetes-skill "$HOME/.codex/skills/kubernetes-skill"
+link agents/skills/helm-gitops "$HOME/.agents/skills/helm-gitops"
+link agents/skills/helm-gitops "$HOME/.claude/skills/helm-gitops"
+link agents/skills/helm-gitops "$HOME/.codex/skills/helm-gitops"
+link agents/shipwright/hooks/dispatch.sh "$HOME/.config/dotfiles/shipwright-hook.sh"
+link agents/shipwright/hooks/common.sh "$HOME/.config/dotfiles/shipwright-common.sh"
+link bin/shipwright "$HOME/.local/bin/shipwright"
 link agy/GEMINI.md            "$HOME/.gemini/GEMINI.md"
 link agy/guard-agents.zsh     "$HOME/.gemini/config/hooks/dotfiles-guard-agents.zsh"
 link bin/agent-preflight      "$HOME/.local/bin/agent-preflight"
@@ -333,16 +360,45 @@ else
   # empty file) never leaves settings.json truncated. An empty file counts as {}.
   jq -n --slurpfile cur <(cat "$SETTINGS" 2>/dev/null || true) \
         --slurpfile add "$REPO/claude/settings.fragment.json" '
+    def hook_identity: .hooks |= map(del(.timeout));
     ($cur[0] // {}) as $c | $add[0] as $a
     | ($c * $a)
     | .permissions.allow = ((($c.permissions.allow // []) + ($a.permissions.allow // [])) | unique)
     | .permissions.deny  = ((($c.permissions.deny  // []) + ($a.permissions.deny  // [])) | unique)
     | .sandbox.network.allowedDomains = ((($c.sandbox.network.allowedDomains // []) + ($a.sandbox.network.allowedDomains // [])) | unique)
+    # Supersede bundled groups from installs before explicit handler timeouts.
     | reduce ($a.hooks // {} | keys[]) as $e (.;
-        .hooks[$e] = ((($c.hooks[$e] // []) + $a.hooks[$e]) | unique))
+        .hooks[$e] = (reduce $a.hooks[$e][] as $entry (($c.hooks[$e] // []);
+          map(select(hook_identity != ($entry | hook_identity))) + [$entry]) | unique))
   ' > "$tmp" || { rm -f "$tmp"; echo "settings merge failed; $SETTINGS untouched" >&2; exit 1; }
   replace_if_changed "$SETTINGS" "$tmp"
 fi
+
+echo "== Codex hooks (merge, keeping existing event entries and their order)"
+CODEX_HOOKS=$HOME/.codex/hooks.json
+if (( DRY )); then
+  echo "+ merge codex/hooks.fragment.json into $CODEX_HOOKS"
+else
+  mkdir -p "${CODEX_HOOKS%/*}"
+  if [[ -e $CODEX_HOOKS || -L $CODEX_HOOKS ]] && [[ ! -f $CODEX_HOOKS ]]; then
+    echo "Codex hooks merge failed: $CODEX_HOOKS is not a regular file" >&2
+    exit 1
+  fi
+  tmp=$(merge_tmp "$CODEX_HOOKS")
+  # Preserve offsets of existing hooks because Codex trust is tied to their positions.
+  jq -n --slurpfile cur <(if [[ -f $CODEX_HOOKS ]]; then cat "$CODEX_HOOKS"; fi) \
+    --slurpfile add "$REPO/codex/hooks.fragment.json" '
+    (if $cur == [] then {} else $cur[0] end) as $c
+    | if ($c | type) != "object" or ($c.hooks // {} | type) != "object" then
+        error("expected a hooks object")
+      else $c end
+    | reduce ($add[0].hooks | to_entries[]) as $e (.;
+        .hooks[$e.key] = (reduce $e.value[] as $entry ((.hooks[$e.key] // []);
+          if any(.[]; . == $entry) then . else . + [$entry] end)))
+  ' >"$tmp" || { rm -f "$tmp"; echo "Codex hooks merge failed. $CODEX_HOOKS untouched" >&2; exit 1; }
+  replace_if_changed "$CODEX_HOOKS" "$tmp"
+fi
+echo "In Codex, run /hooks to review and trust the Shipwright hooks."
 
 merge_agy_hooks() {
   local dest=$1 tmp

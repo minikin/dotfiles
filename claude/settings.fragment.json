@@ -41,7 +41,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/session-context.sh"
+            "command": "~/.claude/session-context.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.config/dotfiles/shipwright-hook.sh",
+            "timeout": 10
           }
         ]
       }
@@ -52,7 +62,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/notify.sh"
+            "command": "~/.claude/notify.sh",
+            "timeout": 10
           }
         ]
       }
@@ -62,7 +73,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/notify.sh"
+            "command": "~/.claude/notify.sh",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.config/dotfiles/shipwright-hook.sh",
+            "timeout": 60
           }
         ]
       }
@@ -73,9 +94,32 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/guard-push.sh"
+            "command": "~/.claude/guard-push.sh",
+            "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.config/dotfiles/shipwright-hook.sh",
+            "timeout": 30
+          }
+        ],
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.config/dotfiles/shipwright-hook.sh",
+            "timeout": 30
+          }
+        ],
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit"
       }
     ]
   },
@@ -89,14 +133,14 @@
         "api.github.com",
         "*.npmjs.org",
         "registry.yarnpkg.com",
-      "jsr.io",
+        "jsr.io",
         "*.golang.org",
         "proxy.golang.org",
         "sum.golang.org",
         "*.go.dev",
         "*.crates.io",
-      "docs.rs",
-      "static.rust-lang.org",
+        "docs.rs",
+        "static.rust-lang.org",
         "*.pypi.org",
         "*.docker.io",
         "*.docker.com",

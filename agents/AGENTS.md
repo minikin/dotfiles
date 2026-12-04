@@ -115,6 +115,15 @@ Repos with a `.jj/` folder use jj, colocated with git.
 - When a project marks files as approval-only (specs, contracts, schemas), never edit them without
   my approval.
 
+## Shipwright workflow
+
+- In a repo with `.agents/shipwright.json`, feature work, fixes and refactors follow the
+  `shipwright` skill: approved design, CRAP gate, style review loop, mutation testing, review
+  panel, and evidence recorded with the `shipwright` CLI.
+- New and edited functions stay at or under the configured CRAP threshold.
+- Never add a CRAP allow-list entry or a mutation exclusion without my approval.
+- Agents never push in this workflow. I push.
+
 ## Independent reviews
 
 - As soon as feature development or a fix is done, run independent code reviews by both Codex

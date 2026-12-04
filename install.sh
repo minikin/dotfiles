@@ -306,6 +306,15 @@ if [[ -n $DOCKER_HOST_ALIAS ]]; then
     else
       run env -u DOCKER_HOST -u DOCKER_CONTEXT docker context use "$DOCKER_HOST_ALIAS"
     fi
+    # OrbStack switches the context back to "orbstack" whenever it starts, which undoes this on
+    # every login while it is installed.
+    if command -v orb >/dev/null; then
+      if [[ $(orb config show 2>/dev/null | sed -n 's/^docker.set_context: //p') == false ]]; then
+        echo "ok   OrbStack leaves the docker context alone"
+      else
+        run orb config set docker.set_context false
+      fi
+    fi
     for v in DOCKER_HOST DOCKER_CONTEXT; do
       if [[ -n ${!v:-} ]]; then echo "warn $v=${!v} in this shell overrides the docker context: unset it" >&2; fi
     done

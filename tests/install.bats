@@ -1619,6 +1619,9 @@ case "$1 $2" in
 esac
 STUB
   chmod +x "$stubs/docker"
+  # The real orb CLI would start OrbStack on this machine.
+  printf '#!/bin/bash\necho "$*" >> "%s"\n[[ $1 == config && $2 == show ]] && echo "docker.set_context: ${ORB_SET_CONTEXT:-false}"\nexit 0\n' "$BATS_TEST_TMPDIR/orb.log" > "$stubs/orb"
+  chmod +x "$stubs/orb"
   export DOCKER_LOG="$BATS_TEST_TMPDIR/docker.log"
   export PATH="$stubs:$PATH"
 }
@@ -1737,6 +1740,18 @@ STUB
   [[ $output == *"ok   docker context macbook2 in use"* ]] || false
   [[ $output == *"warn DOCKER_HOST=tcp://elsewhere:2375 in this shell overrides the docker context"* ]] || false
   ! grep -q 'context create\|context use' "$DOCKER_LOG" || false
+}
+
+@test "install: DOTFILES_DOCKER_HOST stops OrbStack from taking the docker context back" {
+  fake_docker
+  ORB_SET_CONTEXT=true DOTFILES_DOCKER_HOST=macbook2 run_install
+  [ "$status" -eq 0 ]
+  grep -qx 'config set docker.set_context false' "$BATS_TEST_TMPDIR/orb.log"
+  : > "$BATS_TEST_TMPDIR/orb.log"
+  run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"ok   OrbStack leaves the docker context alone"* ]] || false
+  ! grep -q 'config set' "$BATS_TEST_TMPDIR/orb.log" || false
 }
 
 @test "install: an existing docker context with another endpoint is never selected" {

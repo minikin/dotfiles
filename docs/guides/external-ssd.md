@@ -1,22 +1,25 @@
 # External SSD on two Macs
 
-One external SSD holds the agents' worktrees, build output, the cargo home and
-the Docker data for two Macs. It is plugged into one of them, the storage Mac.
-The other Mac, the client, sends its agent work and its Docker containers to
-the storage Mac instead of writing to its own disk.
+Both Macs run agents. The external SSD is plugged into one of them, the
+storage Mac, which keeps everything on it: code, worktrees, build output,
+toolchains, caches, agent data and the Docker data. The other Mac works on its
+own internal disk.
 
-| | Storage Mac | Client Mac |
+| | Storage Mac | Other Mac |
 |---|---|---|
 | Drive | Plugged in, APFS, mounted at `/Volumes/ExtremeSSD` | Not mounted |
-| T3 Code | Server with `worktreesDirectory` on the drive | Desktop app linked to the storage Mac's server |
-| Agents | Run here, worktrees and builds on the drive | Threads started on the storage Mac's host |
+| T3 Code | Server with `worktreesDirectory` on the drive | Default `~/.t3/worktrees`, storage Mac linked as a second host |
+| Code, toolchains, caches, agent data | On the drive, linked from `$HOME` | Internal disk |
 | Cargo | `CARGO_HOME` on the drive | Unchanged |
-| Docker | OrbStack with its data on the drive | docker context over ssh to the storage Mac |
+| Docker | OrbStack with its data on the drive | Its own OrbStack, the storage Mac's over ssh for large images |
 
 The drive is not shared over the network. git, cargo and file watchers make
-thousands of small-file calls, which SMB over Thunderbolt slows down by an
-order of magnitude, and OrbStack cannot keep its VM disk on a network share.
-Running the work on the Mac that has the drive keeps every file access local.
+thousands of small-file calls, and each one becomes a round trip to the
+storage Mac. Over Thunderbolt Bridge, creating 20,000 1 KB files took 82 s
+over SMB and 99 s over NFSv3, against 1.2 s on the drive itself, and a
+clean cargo build took twice as long over NFS. SMB also lets both Macs hold
+the same `flock` at once, and OrbStack cannot keep its VM disk on a network
+share.
 
 ## Format the drive
 
@@ -55,17 +58,47 @@ worktree root. Existing worktrees stay where they are, new ones go to the
 drive.
 
 `CARGO_HOME` holds the crate registry, git checkouts and `cargo install`
-binaries. Rust toolchains stay in `~/.rustup`, and Homebrew's rustup keeps its
-`cargo` and `rustc` proxies in `/opt/homebrew/opt/rustup/bin`, so nothing has
-to be reinstalled on the drive.
+binaries. The old `~/.cargo` only has to keep `config.toml` and
+`credentials.toml`, the targets of those links. Its `registry`, `git` and
+`bin` folders are unused once `CARGO_HOME` is on the drive.
 
-`install.sh` does not move OrbStack or sccache:
+`install.sh` does not move OrbStack, sccache or anything else in `$HOME`:
 
 - **OrbStack data**: Settings, Storage, move the data location to
   `/Volumes/ExtremeSSD/orbstack`. OrbStack writes it as `data_dir` in
   `~/.orbstack/vmconfig.json`.
 - **sccache**: put the local cache level on the drive with `[cache.disk] dir`
   in `~/Library/Application Support/Mozilla.sccache/config`.
+- **Code, toolchains, caches and agent data**: see the next section.
+
+### Move home folders to the drive
+
+Folders such as `~/GitHub`, `~/.rustup`, `~/.cache`, `~/.local/share`, `~/go`,
+`~/.npm`, `~/.t3`, `~/.claude`, `~/.codex` and `~/.gemini` move to
+`/Volumes/ExtremeSSD/home` and leave a symlink at the old path. Links work
+where environment variables do not: launch agents and GUI apps never read
+`~/.zshenv`, and T3's launch agent stores absolute `~/.local/share/mise`
+paths in its `PATH`.
+
+Copy with Homebrew's rsync 3 (`brew install rsync`). The `/usr/bin/rsync` that
+ships with macOS is openrsync, which keeps neither hard links nor extended
+attributes. Copy once while the Mac keeps working, then stop T3
+(`launchctl bootout gui/$(id -u)/com.t3tools.t3code.service`) and the agents,
+since T3 runs from `~/.t3/runtime` and agents keep databases open. Run the
+copy again for the last changes and swap each folder:
+
+```sh
+d=/Volumes/ExtremeSSD/home
+/opt/homebrew/bin/rsync -aHXN --delete ~/.rustup/ $d/.rustup/
+mv ~/.rustup ~/.rustup.old && ln -s $d/.rustup ~/.rustup
+```
+
+Delete the `.old` copies once T3 and the agents start again. Leave
+`~/Library/Caches` on the internal disk: macOS and sandboxed apps expect a
+real folder there.
+
+With these links the storage Mac cannot start T3, an agent or a build while
+the drive is unplugged.
 
 The drive counts as mounted only when it is on another device than `$HOME`,
 so a folder left at `/Volumes/ExtremeSSD` after unplugging does not fill the
@@ -78,7 +111,11 @@ its VM disk lives there.
 The drive is not encrypted by default. Worktrees hold copied `.env*` files,
 so prefer an encrypted APFS volume on a drive that leaves the desk.
 
-## Client Mac
+## Other Mac
+
+Install as usual, without `DOTFILES_SSD_DIR`. T3 keeps this Mac's worktrees
+in `~/.t3/worktrees` and OrbStack keeps its data in `~/.orbstack`, both on the
+internal disk.
 
 ### Reach the storage Mac
 
@@ -106,25 +143,37 @@ keeps one `known_hosts` entry for both addresses. The `Control*` lines reuse
 one connection, since the docker CLI opens a new ssh session on every call.
 Check which address is in use with `ssh -G macbook2 | grep '^hostname'`.
 
-### Install
+### Docker on the storage Mac
+
+A large image can run on the storage Mac without making it the default:
+
+```sh
+docker context create macbook2 --docker host=ssh://macbook2
+docker --context macbook2 run ...
+```
+
+Its containers cannot bind-mount this Mac's folders, since the paths are
+resolved on the storage Mac.
+
+To send all of this Mac's Docker work there instead, install with:
 
 ```sh
 DOTFILES_DOCKER_HOST=macbook2 ./install.sh
 ```
 
-`install.sh` creates a docker context `macbook2` with `host=ssh://macbook2`
-and makes it current, so `docker` and `infra up` run on the storage Mac and
-use its OrbStack. It refuses an existing context of that name that points
-anywhere else. The context goes through the ssh alias, so it follows the
-cable and falls back to Wi-Fi with it. It also turns off OrbStack's
-`docker.set_context`, which would switch back to the local daemon on every
-start. Stop the client's own OrbStack with `orb stop`, turn off
-`app.start_at_login` with `orb config set`, and once nothing there is needed,
-free its disk with `orb reset`. While the storage Mac sleeps, `docker` fails with an ssh error.
-`docker context use orbstack` switches back to the local daemon.
+`install.sh` creates the same context and makes it current, so `docker` and
+`infra up` run on the storage Mac and use its OrbStack. It refuses an
+existing context of that name that points anywhere else. The context goes
+through the ssh alias, so it follows the cable and falls back to Wi-Fi with
+it. It also turns off OrbStack's `docker.set_context`, which would switch back
+to the local daemon on every start. Stop this Mac's own OrbStack with
+`orb stop`, turn off `app.start_at_login` with `orb config set`, and once
+nothing there is needed, free its disk with `orb reset`. While the storage Mac
+sleeps, `docker` fails with an ssh error. `docker context use orbstack`
+switches back to the local daemon.
 
 Published ports listen on the storage Mac, so `localhost:6379` from
-[Local infra](local-infra.md) answers on the client only through a forward.
+[Local infra](local-infra.md) answers on this Mac only through a forward.
 This opens the infra ports in the background, through the same alias:
 
 ```sh
@@ -140,10 +189,11 @@ the `macbook2` host block, because every docker call would try to bind them.
 ### T3 Code
 
 Link the storage Mac's T3 server once as a linked environment
-(`linkedEnvironmentsEnabled` is on in `t3/settings.fragment.json`). Then pick
-the storage Mac in the composer's host picker (`Cmd+Shift+H`, or
-`Ctrl+Shift+H` to cycle) before sending a thread's first message. The project must exist on the storage Mac too. Threads started on the
-client's own host still write to the client's `~/.t3/worktrees`.
+(`linkedEnvironmentsEnabled` is on in `t3/settings.fragment.json`). The host
+picker in the composer (`Cmd+Shift+H`, or `Ctrl+Shift+H` to cycle) then
+chooses where a thread runs, before its first message. Threads on this Mac's
+own host use its internal disk. Threads on the storage Mac use the drive, and
+the project must exist there too.
 
 T3 reaches a linked host over the network it was linked with, Tailscale or
 T3's relay, so it keeps working without the cable.

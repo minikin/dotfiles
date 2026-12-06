@@ -400,3 +400,15 @@ EOF
   [[ $output == *"codex starts without unsetting CODEX_API_KEY"* ]] || false
   [[ $output == *"env -u OPENAI_API_KEY -u CODEX_API_KEY -u CODEX_HOME codex"* ]] || false
 }
+
+@test "agy guard: gtimeout is unwrapped like timeout for codex and claude launches" {
+  local c
+  for c in "gtimeout 30m codex exec hi" "gtimeout -k 5s 30m claude -p hi"            "gtimeout 30m env -u OPENAI_API_KEY codex exec hi"; do
+    run_cmd "$c"
+    is_deny || { echo "not denied: $c -> $output" >&3; false; }
+  done
+  for c in "gtimeout 30m env -u OPENAI_API_KEY -u CODEX_API_KEY -u CODEX_HOME codex exec hi"            "gtimeout -k 5s 30m env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN claude -p hi"; do
+    run_cmd "$c"
+    [[ $status -eq 0 && -z $output ]] || { echo "not allowed: $c -> $output" >&3; false; }
+  done
+}

@@ -239,16 +239,16 @@ check_argv() {
       (( i <= $#argv )) || return 0
       check_argv $depth "${(j: :)unset_names}" "${(@)argv[i,-1]}"
       return ;;
-    (exec|command|nohup|nice|sudo|caffeinate|timeout|xargs|stdbuf|arch)
+    (exec|command|nohup|nice|sudo|caffeinate|timeout|gtimeout|xargs|stdbuf|arch)
       [[ $exe == command && $argv[2] == -[vV] ]] && return 0
       i=2
       while (( i <= $#argv )) && [[ $argv[i] == -* ]]; do
         case $exe:$argv[i] in
-          (exec:-a|nice:-n|sudo:-[ugCDhpRrTU]|caffeinate:-[tw]|timeout:-[sk]|xargs:-[nILPsEd]|stdbuf:-[ioe]) (( i++ )) ;;
+          (exec:-a|nice:-n|sudo:-[ugCDhpRrTU]|caffeinate:-[tw]|timeout:-[sk]|gtimeout:-[sk]|xargs:-[nILPsEd]|stdbuf:-[ioe]) (( i++ )) ;;
         esac
         (( i++ ))
       done
-      [[ $exe == timeout ]] && (( i++ ))
+      [[ $exe == (timeout|gtimeout) ]] && (( i++ ))
       (( i <= $#argv )) || return 0
       check_argv $depth "$unset_str" "${(@)argv[i,-1]}"
       return ;;
@@ -414,13 +414,13 @@ real_exe() {
       argv=("${ENV_ARGV[@]}")
     fi
     case ${argv[1]:t} in
-      (env|exec|command|nohup|nice|sudo|caffeinate|timeout|xargs|stdbuf)
+      (env|exec|command|nohup|nice|sudo|caffeinate|timeout|gtimeout|xargs|stdbuf)
         i=2
         while (( i <= $#argv )) && [[ $argv[i] == -* || $argv[i] == [A-Za-z_][A-Za-z0-9_]#=* ]]; do
           [[ $argv[i] == (-u|--unset|-a|-n|-s|-k|-t|-w|-C|-P) ]] && (( i++ ))
           (( i++ ))
         done
-        [[ ${argv[1]:t} == timeout ]] && (( i++ ))
+        [[ ${argv[1]:t} == (timeout|gtimeout) ]] && (( i++ ))
         argv=("${(@)argv[i,-1]}") ;;
       (*) print -r -- ${argv[1]:t}; return 0 ;;
     esac

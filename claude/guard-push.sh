@@ -1,20 +1,21 @@
 #!/bin/bash
 # Claude Code PreToolUse hook (matcher Bash): agents in a jj workspace or git worktree must not push,
-# except a T3 Code thread in a git worktree pushing one non-force explicit <src>:<dst> branch update
-# to a non-default feature branch. Exit 2 blocks the tool call and Claude Code shows stderr to Claude.
+# except a T3 Code thread (T3CODE_THREAD_ID) or pre-authorized autonomous worker (ORACLE_TASK_ID)
+# in a git worktree pushing one non-force explicit <src>:<dst> branch update to a non-default
+# feature branch. Exit 2 blocks the tool call and Claude Code shows stderr to Claude.
 # where.sh decides: a non-empty workspace name means a jj workspace or a git worktree, also
 # Claude Code's own .claude/worktrees/<name>. The main checkout and non-repo dirs may push.
 # The match is a plain regex on the command line. Global options between the words count
 # (git -C dir push, jj -R . git push), `echo git push` is blocked too, and a push hidden in a
 # script is not caught here: the pre-push hook jw installs catches git ones.
 
-t3_safe_feature_push() {
-  local cmd=$1 cwd=$2 i=1 pos=0 w remote refspec src dst def
+safe_feature_push() {
+  local cmd=$1 cwd=$2 allow_refs_heads=${3:-0} i=1 pos=0 w remote refspec src dst branch def
   local no_follow_tags=0 mirror follow_tags
   local -a words
 
   case $cmd in
-    *$'\r'*) return 1 ;;
+    *$''*) return 1 ;;
   esac
 
   IFS=$' \t' read -ra words <<<"$cmd"
@@ -72,17 +73,22 @@ t3_safe_feature_push() {
     git -C "$cwd" show-ref --verify --quiet "refs/heads/$src" || return 1
   fi
 
-  [[ $dst =~ ^[A-Za-z0-9._/-]+$ ]] || return 1
-  [[ $dst != -* && $dst != /* && $dst != */ && $dst != *..* && $dst != *//* ]] || return 1
-  case $dst in
+  branch=$dst
+  if (( allow_refs_heads )) && [[ $dst == refs/heads/* ]]; then
+    branch=${dst#refs/heads/}
+  fi
+
+  [[ $branch =~ ^[A-Za-z0-9._/-]+$ ]] || return 1
+  [[ $branch != -* && $branch != /* && $branch != */ && $branch != *..* && $branch != *//* ]] || return 1
+  case $branch in
     ""|HEAD|@|main|master|trunk|refs/*|heads/*|tags/*|remotes/*|notes/*) return 1 ;;
   esac
-  git -C "$cwd" show-ref --verify --quiet "refs/tags/$dst" && return 1
-  git -C "$cwd" show-ref --verify --quiet "refs/notes/$dst" && return 1
+  git -C "$cwd" show-ref --verify --quiet "refs/tags/$branch" && return 1
+  git -C "$cwd" show-ref --verify --quiet "refs/notes/$branch" && return 1
 
   def=$(git -C "$cwd" symbolic-ref --quiet --short "refs/remotes/$remote/HEAD" 2>/dev/null || true)
   def=${def#"$remote/"}
-  [[ -n $def && $dst != "$def" ]] || return 1
+  [[ -n $def && $branch != "$def" ]] || return 1
 
   mirror=$(git -C "$cwd" config --bool --get "remote.$remote.mirror" 2>/dev/null || true)
   [[ $mirror == true ]] && return 1
@@ -108,12 +114,18 @@ push_re="(^|[;&|[:space:]])(jj${opts}[[:space:]]+git|git)${opts}[[:space:]]+push
 [[ -n $cwd ]] && where=$("$here/where.sh" "$cwd" 2>/dev/null) || exit 0
 { IFS= read -r _; IFS= read -r name; IFS= read -r _; IFS= read -r _; IFS= read -r kind; } <<<"$where"
 if [[ -n $name ]]; then
-  if [[ -n ${T3CODE_THREAD_ID:-} && $kind == git ]]; then
-    if t3_safe_feature_push "$cmd" "$cwd"; then
+  if [[ $kind == git && ( -n ${ORACLE_TASK_ID:-} || -n ${T3CODE_THREAD_ID:-} ) ]]; then
+    allow_refs_heads=0
+    [[ -n ${ORACLE_TASK_ID:-} ]] && allow_refs_heads=1
+    if safe_feature_push "$cmd" "$cwd" "$allow_refs_heads"; then
       exit 0
     fi
     echo "blocked: agents in jj workspaces and git worktrees do not push; the user pushes from the main checkout with jpush/jland" >&2
-    echo "hint: in a T3 git worktree, only a single non-force explicit feature-branch push is allowed: git push <remote> <src>:<dst> (configured remote with refs/remotes/<remote>/HEAD set; no force, chaining, or redirects)" >&2
+    if [[ -n ${ORACLE_TASK_ID:-} ]]; then
+      echo "hint: in an autonomous worker git worktree, only a single non-force explicit feature-branch push is allowed: git push <remote> <src>:<dst> or <src>:refs/heads/<dst> (not main/master/default branch; no force, chaining, or redirects)" >&2
+    else
+      echo "hint: in a T3 git worktree, only a single non-force explicit feature-branch push is allowed: git push <remote> <src>:<dst> (configured remote with refs/remotes/<remote>/HEAD set; no force, chaining, or redirects)" >&2
+    fi
     exit 2
   fi
   echo "blocked: agents in jj workspaces and git worktrees do not push; the user pushes from the main checkout with jpush/jland" >&2

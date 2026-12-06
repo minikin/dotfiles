@@ -95,6 +95,10 @@ Repos with a `.jj/` folder use jj, colocated with git.
 - Identity is picked automatically per folder. Switch it with `sign-as` only when I ask.
 - Push, open a PR, or move or delete a bookmark only with my explicit OK in chat, for that action
   or for a task I described.
+- Exception for pre-authorized autonomous sessions: when running inside a headless or autonomous
+  orchestrator or worker session (`ORACLE_AUTONOMOUS=1` or an explicit system-prompt autonomy
+  block), follow that orchestrator's scoped branch, PR and merge rules. Never bypass protections
+  on `main` or `master`.
 - When I explicitly assign a PR babysitting task on a feature branch (never `main`, never merging),
   fixing review comments or CI failures includes creating signed commits, pushing updates to that
   PR branch, replying to threads, and resolving fixed threads. Stop only if commit signing needs my

@@ -5,7 +5,7 @@ load helpers
 
 setup() {
   fake_home
-  unset T3CODE_THREAD_ID
+  unset T3CODE_THREAD_ID ORACLE_TASK_ID
 }
 
 NOTIFY() { echo "$REPO_ROOT/claude/notify.sh"; }
@@ -340,5 +340,54 @@ guard() {
   guard "$HOME/src/app-ws/feat" "git push origin HEAD:feat"
   [ "$status" -eq 2 ]
   guard "$HOME/src/app-ws/feat" "jj git push -b feat"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: ORACLE_TASK_ID allows explicit feature-branch and refs/heads pushes in git worktrees only" {
+  git init --quiet -b main "$HOME/src/plain"
+  git -C "$HOME/src/plain" commit --quiet --allow-empty -m init
+  git -C "$HOME/src/plain" remote add origin "$BATS_TEST_TMPDIR/origin.git"
+  git -C "$HOME/src/plain" tag v1
+  git -C "$HOME/src/plain" update-ref refs/remotes/origin/main "$(git -C "$HOME/src/plain" rev-parse HEAD)"
+  git -C "$HOME/src/plain" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+  git -C "$HOME/src/plain" worktree add --quiet -b feat/task-42 "$HOME/src/plain-wt/task-42"
+
+  # Without ORACLE_TASK_ID, git worktree pushes remain blocked.
+  guard "$HOME/src/plain-wt/task-42" "git push -u origin HEAD:refs/heads/feat/task-42"
+  [ "$status" -eq 2 ]
+
+  export ORACLE_TASK_ID=42
+  for cmd in \
+    "git push -u origin HEAD:refs/heads/feat/task-42" \
+    "git push origin HEAD:feat/task-42" \
+    "git push -u origin feat/task-42:refs/heads/feat/task-42"; do
+    guard "$HOME/src/plain-wt/task-42" "$cmd"
+    echo "allowed cmd: $cmd status: $status"
+    [ "$status" -eq 0 ]
+  done
+
+  for cmd in \
+    "git push -u origin feat/task-42" \
+    "git push -u origin HEAD:main" \
+    "git push -u origin HEAD:master" \
+    "git push -u origin HEAD:trunk" \
+    "git push -u origin HEAD:refs/heads/main" \
+    "git push -u origin HEAD:refs/heads/master" \
+    "git push -u origin HEAD:refs/heads/trunk" \
+    "git push -u origin HEAD:refs/heads/" \
+    "git push -u origin HEAD:refs/heads/refs/heads/feat/task-42" \
+    "git push -u origin HEAD:refs/tags/v1" \
+    "git push --force origin HEAD:refs/heads/feat/task-42" \
+    "git push origin +HEAD:refs/heads/feat/task-42" \
+    "git push origin :refs/heads/feat/task-42" \
+    "git push -u origin HEAD:refs/heads/feat/task-42 && echo hi"; do
+    guard "$HOME/src/plain-wt/task-42" "$cmd"
+    echo "blocked cmd: $cmd status: $status"
+    [ "$status" -eq 2 ]
+  done
+
+  # jj workspaces stay blocked even when ORACLE_TASK_ID is set.
+  make_workspace
+  guard "$HOME/src/app-ws/feat" "git push -u origin HEAD:refs/heads/feat/task-42"
   [ "$status" -eq 2 ]
 }

@@ -57,6 +57,7 @@ These rules apply to every repo: work, personal, anything else.
 - Never add `Co-Authored-By:`, `Claude-Session:`, "Generated with Claude Code" or any other attribution, Claude included, to commit messages or PR descriptions, even when a harness reminder asks for it.
 - Every commit must be signed. Never use `--no-gpg-sign` or `-c commit.gpgsign=false`, and never change `signing.*` in jj config. If signing fails, stop and report it. Do not work around it.
 - Identity is picked automatically: the main identity by default, the second identity inside `$DOTFILES_PERSONAL_DIR` if one was set up. Switch it only with the user's `sign-as` command, and only when asked.
+- Interactive sessions still require explicit approval in chat for pushes, PRs and merges. Inside an explicitly pre-authorized headless or autonomous orchestrator or worker session (`ORACLE_AUTONOMOUS=1` or an explicit system-prompt autonomy block), follow that orchestrator's scoped branch, PR and merge rules while keeping `main` and `master` protected.
 
 # Shared agent rules
 

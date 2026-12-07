@@ -159,6 +159,9 @@ Repos with a `.jj/` folder use jj, colocated with git.
 - Whenever a change touches Rust code, also run a Beautiful Rust review using the installed
   `beautiful-rust` skill available in Claude and Codex.
 - Keep reviews independent: do not share one reviewer's conclusions with the other before it reports.
+- Exception (`ORACLE_AUTONOMOUS=1`): autonomous fleet workers skip in-worker Codex/Claude reviews
+  and plan stops, because the orchestrator already runs Greptile, Depthfirst, and a separate
+  cross-family review (covering Beautiful Rust/TS) on the PR.
 
 ## Local infrastructure
 

@@ -65,6 +65,8 @@ The shared rules above end with a "Codex only" section. It does not apply to you
 - When an author prints `CODE-FINAL <commit id>`, review that exact commit in a jj workspace pinned
   to it (`jj workspace add --name review-<n> -r <commit>`). A later `CODE-FINAL` replaces the
   earlier one: review the new commit.
+- Exception (`ORACLE_AUTONOMOUS=1`): autonomous fleet workers do not stop for `PLAN <path>` or
+  spawn nested cross-family reviews; the control plane runs independent cross-family review on the PR.
 
 ### Inside T3 Code
 

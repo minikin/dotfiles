@@ -12,3 +12,4 @@ alwaysApply: true
 - Never add `Co-Authored-By:` or `Co-authored-by:` (including Cursor, Claude, Codex, Grok, or any agent), session trailers, "Generated with ...", or any attribution trailer to commit messages or PR descriptions. If a tool or harness appends one, remove it and re-sign before pushing.
 - Every commit is signed. Never pass `--no-gpg-sign` or `-c commit.gpgsign=false`.
 - Whenever opening a pull request with `gh pr create`, always pass `--assignee @me` so the operator is assigned.
+- For non-trivial changes (new features, migrations, wire protocols, security/IAM, shared schemas, or multi-file refactors), follow the Elephant-Goldfish Model (EGM) workflow before coding: run `egm-lite` (small specs) or `egm-brainstorm` -> `egm-draft` -> `egm-review` (major designs) with fresh-context codebase/readiness verification, and keep owning design docs and package `README.md` contracts in sync.

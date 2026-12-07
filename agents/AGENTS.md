@@ -133,6 +133,20 @@ Repos with a `.jj/` folder use jj, colocated with git.
 - Never add a CRAP allow-list entry or a mutation exclusion without my approval.
 - Agents never push in this workflow. I push.
 
+## Design and spec workflow (EGM)
+
+- For non-trivial changes (new features, architectural changes, wire protocols, DB migrations,
+  security/IAM changes, shared contracts/schemas, or multi-file refactors), follow the installed
+  Elephant-Goldfish Model (`egm`) workflow before writing code:
+  - Small specs or focused contract changes: use `egm-lite` and verify codebase accuracy and
+    actionability with fresh-context Goldfish reviewers (`egm-codebase-details` and
+    `egm-implementation-readiness`).
+  - Major designs or architectural trade-offs: use `egm-brainstorm`, `egm-draft`, and `egm-review`
+    with fresh-context Goldfish reviewers before implementation.
+- Skip EGM for trivial single-file bugfixes, typos, or small doc tweaks.
+- When changing documented subsystems or adding new packages/crates, keep the owning design doc
+  and directory `README.md` (`Interface`, `Invariants`, `Side Effects`) in sync (`egm-drift-report`
+  and `egm-bootstrap` with Correction Policy so existing human notes are preserved).
 ## Independent reviews
 
 - As soon as feature development or a fix is done, run independent code reviews by both Codex

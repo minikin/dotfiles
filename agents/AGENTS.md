@@ -17,8 +17,9 @@ Shared rules marker: agents-rules-3f9c2a71
   two sentences instead.
 - Before drafting Markdown for other people (README, report, design doc, PR description), load the
   installed human-writing guidance.
-- PR descriptions stay short, about 100 words. No verification tables, and never mention these
-  writing rules.
+- PR descriptions and PR review comments use strict ASD-STE100: active voice, simple present
+  tense, concise (~100 words max for PR bodies), zero verification walls, zero test/command dumps,
+  zero verification tables, zero local `/Users/` or `/home/` paths, and never mention these rules.
 
 ## Code comments
 
@@ -95,6 +96,10 @@ Repos with a `.jj/` folder use jj, colocated with git.
   re-sign before pushing.
 - Whenever opening a pull request with `gh pr create`, always pass `--assignee @me` so I am
   assigned to the PR.
+- For UI or frontend PRs, upload verification screenshots directly to the PR via
+  `gh pr create --attach '<file>#<alt>'` or `gh pr edit <PR> --attach '<file>#<alt>'` so images
+  render inline on GitHub (never commit binary screenshots to git, and never paste local `/Users/`
+  or `/home/` filesystem paths into PR bodies or comments).
 - Every commit is signed. Never `--no-gpg-sign` or `-c commit.gpgsign=false`, and never change
   `signing.*` in jj config.
 - Identity is picked automatically per folder. Switch it with `sign-as` only when I ask.

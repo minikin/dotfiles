@@ -250,6 +250,7 @@ link agents/shipwright/hooks/common.sh "$HOME/.config/dotfiles/shipwright-common
 link bin/shipwright "$HOME/.local/bin/shipwright"
 link agy/GEMINI.md            "$HOME/.gemini/GEMINI.md"
 link agy/guard-agents.zsh     "$HOME/.gemini/config/hooks/dotfiles-guard-agents.zsh"
+link cursor/dotfiles-shared-rules.mdc "$HOME/.cursor/rules/dotfiles-shared-rules.mdc"
 link bin/agent-preflight      "$HOME/.local/bin/agent-preflight"
 link bin/dotfiles-update      "$HOME/.local/bin/dotfiles-update"
 link bin/devvm                "$HOME/.local/bin/devvm"

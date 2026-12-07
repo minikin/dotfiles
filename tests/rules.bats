@@ -18,10 +18,18 @@ MARKER='Shared rules marker: agents-rules-3f9c2a71'
 
 @test "rules: no other rule file carries the marker, so a retained copy cannot fake the import check" {
   local f
-  for f in "$REPO_ROOT"/claude/*.md "$REPO_ROOT"/agy/*.md "$REPO_ROOT"/CLAUDE.md "$REPO_ROOT"/AGENTS.md; do
+  for f in "$REPO_ROOT"/claude/*.md "$REPO_ROOT"/agy/*.md "$REPO_ROOT"/cursor/*.mdc "$REPO_ROOT"/CLAUDE.md "$REPO_ROOT"/AGENTS.md; do
     [[ -f $f ]] || continue
     ! grep -q -F "$MARKER" "$f" || false
   done
+}
+
+@test "rules: cursor/dotfiles-shared-rules.mdc applies globally and enforces operator authorship and PR assignee" {
+  local f="$REPO_ROOT/cursor/dotfiles-shared-rules.mdc"
+  [ -f "$f" ]
+  grep -qF 'alwaysApply: true' "$f"
+  grep -qF 'Co-Authored-By:' "$f"
+  grep -qF -- '--assignee @me' "$f"
 }
 
 @test "rules: the shared file names no tool-only feature outside the Codex section" {

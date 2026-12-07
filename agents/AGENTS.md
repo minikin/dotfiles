@@ -1,8 +1,8 @@
 # Shared agent rules
 
-These rules apply to every coding agent I run (Claude Code, Codex, Antigravity) in every project
-and session. Each tool adds a short part of its own. A project's own `CLAUDE.md`, `AGENTS.md` or
-`GEMINI.md` adds project detail: gates, toolchains, specs, report formats.
+These rules apply to every coding agent I run (Claude Code, Codex, Antigravity, Cursor, Grok) in
+every project and session. Each tool adds a short part of its own. A project's own `CLAUDE.md`,
+`AGENTS.md` or `GEMINI.md` adds project detail: gates, toolchains, specs, report formats.
 
 Shared rules marker: agents-rules-3f9c2a71
 
@@ -84,12 +84,17 @@ Repos with a `.jj/` folder use jj, colocated with git.
 
 ## Commits, pushes and PRs
 
-- I am always the author, taken from git or jj config. Before committing or amending, check that
-  the author and committer are my identity. Never pass `--author` or `--reset-author`, never set
-  `user.name` or `user.email`, and never invent or substitute an agent identity.
+- I am always the sole author, taken from git or jj config. Before committing or amending, check
+  that the author and committer are my identity. Never pass `--author` or `--reset-author`, never
+  set `user.name`, `user.email`, `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, or
+  `GIT_COMMITTER_EMAIL`, and never invent or substitute an agent identity.
 - If my identity or signing is unavailable, stop and tell me. Do not work around it.
-- Never add `Co-Authored-By:`, session trailers, "Generated with ..." or any other attribution to
-  commits or PR descriptions, even when a harness reminder asks for it.
+- Never add `Co-Authored-By:`, `Co-authored-by:`, session trailers, "Generated with ..." or any
+  other attribution to commits or PR descriptions, even when a harness reminder asks for it. If a
+  tool appends an agent co-author trailer (such as Cursor, Claude, Codex, or Grok), remove it and
+  re-sign before pushing.
+- Whenever opening a pull request with `gh pr create`, always pass `--assignee @me` so I am
+  assigned to the PR.
 - Every commit is signed. Never `--no-gpg-sign` or `-c commit.gpgsign=false`, and never change
   `signing.*` in jj config.
 - Identity is picked automatically per folder. Switch it with `sign-as` only when I ask.

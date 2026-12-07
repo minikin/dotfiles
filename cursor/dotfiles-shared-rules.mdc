@@ -1,0 +1,14 @@
+---
+description: Operator authorship, PR assignment, and English-only communication
+alwaysApply: true
+---
+
+# Shared operator rules (Cursor and Grok)
+
+- Always reply to the user in English, even when they write or dictate in Russian, Ukrainian, or another language.
+- Write all code, docs, PR descriptions, review replies, issue comments, and commit messages in English only.
+- The operator is always the sole author, taken from the configured git or jj identity. Before committing or amending, check that author and committer match the operator's configured identity.
+- Never pass `--author` or `--reset-author`, never set `user.name`, `user.email`, `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, or `GIT_COMMITTER_EMAIL`, and never substitute an agent identity.
+- Never add `Co-Authored-By:` or `Co-authored-by:` (including Cursor, Claude, Codex, Grok, or any agent), session trailers, "Generated with ...", or any attribution trailer to commit messages or PR descriptions. If a tool or harness appends one, remove it and re-sign before pushing.
+- Every commit is signed. Never pass `--no-gpg-sign` or `-c commit.gpgsign=false`.
+- Whenever opening a pull request with `gh pr create`, always pass `--assignee @me` so the operator is assigned.

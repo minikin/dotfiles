@@ -66,7 +66,7 @@ The shared rules above end with a "Codex only" section. It does not apply to you
   to it (`jj workspace add --name review-<n> -r <commit>`). A later `CODE-FINAL` replaces the
   earlier one: review the new commit.
 - Exception (`ORACLE_AUTONOMOUS=1`): autonomous fleet workers do not stop for `PLAN <path>` or
-  spawn nested cross-family reviews; the control plane runs independent cross-family review on the PR.
+  spawn nested cross-family reviews. The control plane runs independent cross-family review on the PR.
 
 ### Inside T3 Code
 
@@ -84,7 +84,8 @@ are the default for sub-agents. Use Orca workers (the `orchestration` skill) onl
 Orca. These rules hold even where the skill differs:
 
 - Name your session once, at the start: `rex session rename "$REX_SESSION" <label>`. In scripts,
-  use the session id, not the label.
+  use the session id, not the label. Never run `rex session rename` when `ORACLE_AUTONOMOUS=1` is
+  set (autonomous workers share the `helix-workers` session).
 - Start: `rex window new -s "$REX_SESSION" <name> -c <dir> --focus=false --keep-open --json -- <agent command>`.
   Always `--focus=false`, so you don't steal my focus.
 - Send: `rex send -s "$REX_SESSION" -b <block> '<text>' && sleep 0.5 && rex send-key -s "$REX_SESSION" -b <block> enter`.

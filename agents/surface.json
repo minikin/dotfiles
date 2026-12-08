@@ -1,0 +1,133 @@
+{
+  "note": "Plugins to uninstall, skills to delete, and local MCP servers to drop. Kept plugins and skills are whatever is not listed. design@synced stays installed and disabled. The five aws-* names stay only on the OP Mac. rex and the listed Mac skills stay on both Macs. The RL skills stay on dev-oleksandr only when a m1-game-rl checkout exists.",
+  "uninstall_plugins": [
+    "warp@claude-code-warp",
+    "warp@codex-warp",
+    "ralph-loop@claude-plugins-official",
+    "mutation-testing@trailofbits",
+    "bulletproof-rust-web@minikin-skills",
+    "code-simplifier@claude-plugins-official",
+    "code-review@claude-plugins-official",
+    "systems-architecture@wondelai-skills",
+    "mattpocock-skills@claude-plugins-official",
+    "mattpocock-skills@mattpocock",
+    "c4-architecture@claude-code-workflows",
+    "swift-lsp@claude-plugins-official",
+    "claude-md-management@claude-plugins-official",
+    "typesafe@typesafe-ai",
+    "apollo-skills@synced",
+    "desktop-commander@synced",
+    "engineering@synced",
+    "finance@synced",
+    "marketing@synced",
+    "modern-web-guidance@synced",
+    "productivity@synced",
+    "rust-cli-skills@synced"
+  ],
+  "leave_disabled": [
+    "design@synced"
+  ],
+  "keep_enabled": [
+    "rust-review@trailofbits",
+    "property-based-testing@trailofbits",
+    "human-writing@minikin-skills",
+    "rust-analyzer-lsp@claude-plugins-official"
+  ],
+  "delete_skills": {
+    "all": [
+      "amazon-bedrock",
+      "launch-with-aws",
+      "signing-in-to-aws",
+      "ocr-document-processing-skill",
+      "typescript-magician",
+      "vercel-composition-patterns",
+      "clean-architecture",
+      "ddia-systems",
+      "high-perf-browser",
+      "release-it",
+      "team-topologies",
+      "build-iterated-agentic-loop",
+      "design-control-loop",
+      "find-skills",
+      "jayjay",
+      "orca-cli",
+      "orca-computer-use",
+      "rust-mcp-server-generator",
+      "rust-port",
+      "clean-code",
+      "improve-claude-md",
+      "dart-add-unit-test",
+      "dart-fix-runtime-errors",
+      "dart-run-static-analysis",
+      "dart-use-pattern-matching",
+      "flutter-add-widget-test",
+      "flutter-build-responsive-layout",
+      "flutter-fix-layout-issues",
+      "flutter-implement-json-serialization",
+      "flutter-use-http-package",
+      "brand-guidelines",
+      "doc-coauthoring",
+      "internal-comms",
+      "mcp-builder",
+      "realm-cyberswe-authoring",
+      "rover",
+      "slack-gif-creator",
+      "surrealql",
+      "surrealql-performance",
+      "hatch-pet",
+      "algorithmic-art",
+      "artifact-emulator",
+      "pdf",
+      "pptx",
+      "docx",
+      "xlsx",
+      "skill-creator",
+      "theme-factory",
+      "web-artifacts-builder"
+    ],
+    "op": [
+      "system-design",
+      "moshi-visuals",
+      "web-design-guidelines"
+    ],
+    "dev": [
+      "rex",
+      "vercel-react-best-practices",
+      "moshi-visuals",
+      "web-design-guidelines",
+      "show-me",
+      "visual-pr",
+      "rust-async-patterns"
+    ],
+    "dev_without_rl": [
+      "pufferlib",
+      "stable-baselines3",
+      "trl-training"
+    ]
+  },
+  "aws_prefix": "aws-",
+  "aws_keep_on_op": [
+    "aws-iam",
+    "aws-networking",
+    "aws-storage",
+    "aws-containers",
+    "aws-compute"
+  ],
+  "delete_skill_prefixes": [
+    "review-prs.bak"
+  ],
+  "remove_mcp": [
+    "memory",
+    "superlogical"
+  ],
+  "remove_paths": [
+    "~/.gemini/antigravity-cli/mcp/warp-factory"
+  ],
+  "disconnect_connectors": [
+    "claude.ai Google Docs",
+    "claude.ai Spotify",
+    "claude.ai Gmail",
+    "claude.ai Google Calendar",
+    "claude.ai Linear"
+  ]
+}

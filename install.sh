@@ -937,6 +937,13 @@ if (( BREW )); then
   fi
 fi
 
+echo "== agent surface"
+if (( DRY )); then
+  python3 "$REPO/scripts/sync-agent-surface.py" --dry-run
+else
+  python3 "$REPO/scripts/sync-agent-surface.py"
+fi
+
 echo "== checks"
 if command -v ghostty >/dev/null || [[ -x /Applications/Ghostty.app/Contents/MacOS/ghostty ]]; then
   G=$(command -v ghostty || echo /Applications/Ghostty.app/Contents/MacOS/ghostty)

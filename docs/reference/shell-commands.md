@@ -22,6 +22,7 @@ sets up. `<x>` is required, `[x]` is optional.
 | `infra`            | `zsh/infra.zsh`  | `[subcommand] [args...]` | Drive the local Docker stack.                             |
 | `reload`           | `zsh/reload.zsh` | none                 | Check every config, then restart zsh. Tells you to press `cmd+shift+,` for Ghostty. |
 | `remote-check`     | `zsh/remote.zsh` | none                 | Read-only: check Tailscale, Remote Login, the ssh `PATH`, moshi-hook, osewa and herdr, so the phone can reach this Mac through [Moshi](../guides/phone-access.md). Returns 1 when a line starts with `!!`. |
+| `rbtop`            | `zsh/rex.zsh`    | `[host...]`          | Open a Rex tab with slim `btop` (CPU, mem, disks, battery, GPU) here and on each host over `ssh -t`. No args uses `REX_BTOP_HOSTS`. |
 | `navi-trust`       | `zsh/navi.zsh`   | none                 | Load this repo's `.navi/` workflows from now on.              |
 | `navi-untrust`     | `zsh/navi.zsh`   | none                 | Stop loading this repo's `.navi/` workflows.                  |
 | `z`                | zoxide           | `<query...>` or `-`  | Jump to the best-matching directory you visited.              |
@@ -49,6 +50,39 @@ sets up. `<x>` is required, `[x]` is optional.
 | `NAVI_TRUST_FILE` | `zsh/navi.zsh` | The trusted-repos list. Default `~/.config/navi/trusted-repos`. |
 | `DOTFILES_PERSONAL_DIR` | `zsh/navi.zsh` | The second identity's folder, set from `~/.config/dotfiles/config`. Repos inside it are trusted without `navi-trust`. Unset with one identity. |
 | `DOTFILES_DIR` | `navi/dotfiles.cheat` | Where the dotfiles repo is cloned, set from `~/.config/dotfiles/config`. |
+| `REX_BTOP_HOSTS` | `rbtop` | Words: default ssh hosts when `rbtop` is called with no arguments. Empty or unset opens only the local pane. Set it in `~/.zshrc.local`. |
+
+## rbtop
+
+```sh
+rbtop [host...]
+```
+
+Opens one Rex tab with `btop` on this machine, then one pane per host. The
+first host splits to the right of the local pane. Each later host stacks
+below the left column. Each remote pane runs `ssh -t` with `btop` on
+`<host>`, so `<host>` is an ssh name (a `Host` in `~/.ssh/config`, or
+`user@host`), not a Rex host label. Rex keeps each session on one server, so
+one tab cannot hold native panes from several hosts.
+
+The layout comes from [`btop/rbtop.conf`](../../btop/rbtop.conf): `cpu` and
+`mem` boxes only, with disks, battery and GPU enabled, and no `proc` or
+`net` box. `rbtop` copies that file to `~/.config/btop/rbtop.conf` locally and
+to the same path on each host before starting, then runs
+`btop -c ~/.config/btop/rbtop.conf`.
+
+Outside Rex it reuses the sole session labeled `btop`, or creates that
+session. Inside a Rex pane (`REX_BLOCK` set) it opens a new tab in the
+current session.
+
+With no arguments, `rbtop` uses the words of `REX_BTOP_HOSTS`. Put the other
+machines there in `~/.zshrc.local`, for example
+`REX_BTOP_HOSTS='mac-b.example vm.example'`. Arguments replace that list.
+Needs `rex`, `jq` and `btop` on `PATH`, plus `ssh` and `scp` when any host is
+set. Prints `rbtop: Rex session <label> (...)` and, when a Rex app client is
+connected, selects that session so the panes show up there (not in Ghostty).
+When run inside Rex, it resolves `REX_BLOCK` to a `session:` id before
+selecting, because the app's Go to Session action rejects a block id.
 
 ## Workspace layout
 

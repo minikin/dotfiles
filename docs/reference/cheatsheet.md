@@ -193,6 +193,7 @@ Go and Rust (`rustup`) come from the Brewfile, and each project's `go.mod` `tool
 
 | Command | Action |
 |---|---|
+| `rbtop [host...]` | Rex tab with slim `btop` (CPU, mem, disks, battery, GPU) here and on each host (default hosts: `REX_BTOP_HOSTS`). See [shell commands](shell-commands.md#rbtop) |
 | `devvm [ssh args...]` / `devvm start\|stop\|status\|login` | Sign into AWS SSO, start the EC2 dev VM if stopped, wait for SSM `Online` and connect. See [Dev VM on AWS](../guides/dev-vm.md) |
 | `t3-server-setup [--check] [--pair] [--protect]` | Set up or check Tailscale Serve and T3 Code server (`--port`, `--base-dir`, `--dry-run`, `--no-install`) |
 | `t3 theme set <id\|file>` / `clear` / `show` | Switch local T3 Code theme (`ink-meridian-primary`, `env-local-primary`, or file path). See [T3 Code](../guides/t3-code.md) |

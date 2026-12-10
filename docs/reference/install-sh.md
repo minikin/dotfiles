@@ -93,7 +93,7 @@ The script prints a `==` header before each step.
 | 15   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
 | 16   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
 | 17   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
-| 18   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
+| 18   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers, and vendored skill names leave the skill updaters' lock files. It never passes `--rollout`: the vendored plugins (`rollout_uninstall_plugins`) go only through `just surface-rollout`, run after the per-provider loader check lists the vendored skills. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
 | 19   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
 
 ## Linked files
@@ -149,7 +149,13 @@ A skill link backs up to
 `~/.config/dotfiles/skill-backups/<folder>/<name>.bak-<stamp>` instead, where
 `<folder>` is the skills folder with `/` replaced by `_` (such as
 `.claude_skills`). A CLI would load a backup left beside the link as a second
-copy of the skill.
+copy of the skill. Each backup adds a line to
+`~/.config/dotfiles/skill-backups/MANIFEST.tsv`: the backup path, the original
+path, the kind (`link`, `dir` or `file`) and, for a link, its `readlink`
+target. A moved relative link no longer resolves, so
+`scripts/restore-skill-backup.sh <backup>` restores from the manifest: it
+removes the repo link at the original path and recreates the link with its
+recorded target, or moves the folder back.
 
 If `~/.local/bin/gh` is already a regular executable that is not this wrapper
 (such as a standalone `gh` binary), `install.sh` skips it with a warning

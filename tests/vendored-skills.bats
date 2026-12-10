@@ -60,16 +60,92 @@ setup() {
   [[ $output == *'LICENSE:1: matches an entry'*'NOTICE:1: matches an entry'* ]] || false
 }
 
+@test "agents/skills holds exactly the Step 7 vendored set" {
+  want=$(cat <<'EOF'
+astral-ruff
+astral-ty
+astral-uv
+aws-ai-ml
+aws-amplify
+aws-app-monetization
+aws-auth
+aws-billing-and-cost-management
+aws-cdk
+aws-cdk-blocks
+aws-cloudformation
+aws-compute
+aws-containers
+aws-database
+aws-deployment
+aws-iam
+aws-investigation
+aws-messaging-and-streaming
+aws-networking
+aws-observability
+aws-sdk-js-v3-usage
+aws-sdk-python-usage
+aws-sdk-swift-usage
+aws-security
+aws-serverless
+aws-storage
+aws-well-architected-review
+babysit-prs
+backend-development-api-design-principles
+backend-development-architecture-patterns
+backend-development-cqrs-implementation
+backend-development-event-store-design
+backend-development-microservices-patterns
+backend-development-projection-patterns
+backend-development-saga-orchestration
+backend-development-temporal-python-testing
+backend-development-workflow-orchestration-patterns
+beautiful-rust-review
+beautiful-typescript
+frontend-design
+helm-gitops
+keeler-gherkin-specs
+keeler-property-testing
+kubernetes-skill
+node
+open-code-review
+property-based-testing
+refactor-module
+review-prs
+rust-async-patterns
+rust-best-practices
+security-audit
+shipwright
+terraform-skill
+terraform-style-guide
+terraform-test
+tob-rust-review
+ui-ux-pro-max
+vercel-react-best-practices
+visual-pr
+web-design-guidelines
+webapp-testing
+EOF
+)
+  got=$(cd "$REPO_ROOT/agents/skills" && for d in */; do echo "${d%/}"; done | LC_ALL=C sort)
+  diff <(echo "$want") <(echo "$got")
+  diff <(echo "$want") <(grep -v '^#' "$REPO_ROOT/agents/skill-inventory.txt")
+}
+
 @test "every agents/skills folder has a PROVENANCE.md with a commit or a tree hash" {
-  n=0
   for dir in "$REPO_ROOT"/agents/skills/*/; do
-    n=$((n + 1))
     prov=$dir/PROVENANCE.md
     [ -f "$prov" ] || { echo "no PROVENANCE.md: $dir"; return 1; }
     grep -qE '(^|[^0-9a-f])[0-9a-f]{40}([^0-9a-f]|$)|^tree-sha256: [0-9a-f]{64}$' "$prov" ||
       { echo "no commit or tree hash: $prov"; return 1; }
   done
-  [ "$n" -ge 50 ]
+}
+
+@test "a tree-sha256 PROVENANCE.md spells out the command that reproduces it" {
+  cmd='`find . -type f ! -name PROVENANCE.md -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256`'
+  for prov in "$REPO_ROOT"/agents/skills/*/PROVENANCE.md; do
+    grep -q '^tree-sha256: ' "$prov" || continue
+    grep -qF "$cmd" "$prov" || { echo "no hash command: $prov"; return 1; }
+  done
 }
 
 @test "a pinned tree hash matches the vendored files" {
@@ -93,11 +169,29 @@ setup() {
   done
 }
 
-@test "a claude: plugin line names a plugin that agents/surface.json keeps enabled or installed" {
+@test "a claude: plugin line names a plugin that agents/surface.json keeps enabled" {
+  n=0
   while IFS= read -r id; do
-    jq -e --arg id "$id" '(.uninstall_plugins | index($id)) == null' "$REPO_ROOT/agents/surface.json" >/dev/null ||
-      { echo "plugin $id is uninstalled but marked claude: plugin"; return 1; }
+    n=$((n + 1))
+    jq -e --arg id "$id" '((.uninstall_plugins + .rollout_uninstall_plugins) | index($id)) == null and (.keep_enabled | index($id)) != null' \
+      "$REPO_ROOT/agents/surface.json" >/dev/null ||
+      { echo "plugin $id is uninstalled or not in keep_enabled but marked claude: plugin"; return 1; }
   done < <(sed -n 's/^claude: plugin //p' "$REPO_ROOT"/agents/skills/*/PROVENANCE.md | sort -u)
+  [ "$n" -eq 5 ]
+  grep -qx 'claude: plugin frontend-design@claude-plugins-official' "$REPO_ROOT/agents/skills/frontend-design/PROVENANCE.md"
+}
+
+@test "agents/surface.json never deletes a vendored skill" {
+  for dir in "$REPO_ROOT"/agents/skills/*/; do
+    name=$(basename "$dir")
+    jq -e --arg n "$name" '[.delete_skills[][]] | index($n) == null' "$REPO_ROOT/agents/surface.json" >/dev/null ||
+      { echo "surface.json deletes vendored $name"; return 1; }
+  done
+}
+
+@test "the AWS installer metadata is ignored so it never lands in a vendored folder" {
+  cd "$REPO_ROOT"
+  git check-ignore -q agents/skills/aws-iam/.aws-skill-metadata
 }
 
 @test "placeholder home paths and the example address pass only in a provenanced aws skill" {
@@ -120,16 +214,20 @@ setup() {
   [[ $output != *'aws-demo/SKILL.md'* ]] || false
 }
 
-@test "gitleaks allows the aws placeholders only under agents/skills/aws-*" {
+@test "gitleaks allows each vendored placeholder only in the exact file that carries it" {
   command -v gitleaks >/dev/null || skip "gitleaks not installed"
-  repo="$BATS_TEST_TMPDIR/gl"
-  h='/ho''me'
-  mkdir -p "$repo/agents/skills/aws-demo" "$repo/docs"
-  printf 'cd %s/user/work\n' "$h" > "$repo/agents/skills/aws-demo/SKILL.md"
-  cd "$repo"
-  run gitleaks dir . --config "$REPO_ROOT/.gitleaks.toml" --no-banner
-  [ "$status" -eq 0 ]
-  printf 'cd %s/user/work\n' "$h" > "$repo/docs/notes.md"
-  run gitleaks dir . --config "$REPO_ROOT/.gitleaks.toml" --no-banner
-  [ "$status" -ne 0 ]
+  for src in agents/skills/aws-iam/references/aws-iam-policy-generation.md \
+    agents/skills/aws-amplify/references/access-control.md \
+    agents/skills/aws-amplify/references/backend-local-dev-server.md \
+    agents/skills/aws-observability/references/cloudwatch-omni/context-graph.md; do
+    repo="$BATS_TEST_TMPDIR/gl-${src//\//_}"
+    mkdir -p "$repo/$(dirname "$src")" "$repo/agents/skills/aws-demo"
+    cp "$REPO_ROOT/$src" "$repo/$src"
+    cd "$repo"
+    run gitleaks dir . --config "$REPO_ROOT/.gitleaks.toml" --no-banner
+    [ "$status" -eq 0 ] || { echo "flagged in place: $src"; return 1; }
+    cp "$REPO_ROOT/$src" "$repo/agents/skills/aws-demo/SKILL.md"
+    run gitleaks dir . --config "$REPO_ROOT/.gitleaks.toml" --no-banner
+    [ "$status" -ne 0 ] || { echo "allowed outside its file: $src"; return 1; }
+  done
 }

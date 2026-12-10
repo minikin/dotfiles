@@ -120,7 +120,7 @@ link() {  # link <repo-relative src> <dest>
 }
 
 link_skill() {  # link_skill <repo-relative src> <dest>
-  local src=$REPO/$1 dest=$2 root bak
+  local src=$REPO/$1 dest=$2 root bak kind target
   if [[ $dest -ef $src ]]; then
     echo "ok   $dest"; return
   fi
@@ -132,7 +132,21 @@ link_skill() {  # link_skill <repo-relative src> <dest>
     root=${root#"$HOME"/}
     bak=$(backup_path "$HOME/.config/dotfiles/skill-backups/${root//\//_}/${dest##*/}")
     run mkdir -p "$(dirname "$bak")"
+    # A moved relative link no longer resolves, so the manifest keeps its original path and
+    # target. scripts/restore-skill-backup.sh reads it.
+    if [[ -L $dest ]]; then
+      kind=link target=$(readlink "$dest")
+    elif [[ -d $dest ]]; then
+      kind=dir target=-
+    else
+      kind=file target=-
+    fi
     run mv "$dest" "$bak"
+    if (( DRY )); then
+      echo "+ record $bak in skill-backups/MANIFEST.tsv"
+    else
+      printf '%s\t%s\t%s\t%s\n' "$bak" "$dest" "$kind" "$target" >>"$HOME/.config/dotfiles/skill-backups/MANIFEST.tsv"
+    fi
   fi
   run ln -s "$src" "$dest"
 }

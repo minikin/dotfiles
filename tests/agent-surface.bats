@@ -161,13 +161,29 @@ PY
   [ ! -e "$HOME/.claude/skills/aws-iam" ]
 }
 
-@test "vendored plugins are uninstalled, the trail of bits plugins stay, and skill links survive" {
+@test "a default sync keeps the vendored plugins installed until the rollout step" {
+  seed
+  export DOTFILES_SURFACE_HOST=dev
+  run python3 "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [ -d "$HOME/.claude/plugins/cache/beautiful-rust/beautiful-rust/1.6.0" ]
+  jq -e '.plugins["beautiful-rust@beautiful-rust"]' "$HOME/.claude/plugins/installed_plugins.json" >/dev/null
+  jq -e '.enabledPlugins["beautiful-rust@beautiful-rust"] == true' "$HOME/.claude/settings.json" >/dev/null
+}
+
+@test "install.sh runs the surface sync without --rollout" {
+  grep -q 'sync-agent-surface.py' "$REPO_ROOT/install.sh"
+  ! grep -n 'sync-agent-surface.py.*--rollout' "$REPO_ROOT/install.sh" || false
+  grep -q 'sync-agent-surface.py --rollout' "$REPO_ROOT/justfile"
+}
+
+@test "--rollout uninstalls the vendored plugins, the trail of bits plugins stay, and skill links survive" {
   seed
   mkdir -p "$BATS_TEST_TMPDIR/skills/aws-amplify" "$BATS_TEST_TMPDIR/skills/rust-async-patterns"
   ln -s "$BATS_TEST_TMPDIR/skills/aws-amplify" "$HOME/.agents/skills/aws-amplify"
   ln -s "$BATS_TEST_TMPDIR/skills/rust-async-patterns" "$HOME/.claude/skills/rust-async-patterns"
   export DOTFILES_SURFACE_HOST=dev
-  run python3 "$SCRIPT"
+  run python3 "$SCRIPT" --rollout
   [ "$status" -eq 0 ]
   [ -L "$HOME/.agents/skills/aws-amplify" ]
   [ -L "$HOME/.claude/skills/rust-async-patterns" ]
@@ -185,9 +201,40 @@ assert "property-based-testing@trailofbits" in plugins
 PY
 }
 
-@test "surface.json uninstalls beautiful-rust and astral and keeps the trail of bits plugins" {
-  jq -e '(.uninstall_plugins | index("beautiful-rust@beautiful-rust")) and (.uninstall_plugins | index("astral@astral-sh"))
+@test "surface.json uninstalls beautiful-rust and astral only at rollout and keeps the trail of bits plugins" {
+  jq -e '(.rollout_uninstall_plugins | index("beautiful-rust@beautiful-rust")) and (.rollout_uninstall_plugins | index("astral@astral-sh"))
+    and (.uninstall_plugins | index("beautiful-rust@beautiful-rust") | not) and (.uninstall_plugins | index("astral@astral-sh") | not)
     and (.keep_enabled | index("rust-review@trailofbits")) and (.keep_enabled | index("property-based-testing@trailofbits"))
     and (.delete_skills.dev | index("rust-async-patterns") | not) and (.delete_skills.dev | index("vercel-react-best-practices") | not)' \
     "$REPO_ROOT/agents/surface.json"
+}
+
+@test "sync drops vendored skills from the skill lock files and keeps the rest" {
+  seed
+  mkdir -p "$HOME/.agents/skills"
+  cat >"$HOME/.agents/.skill-lock.json" <<'EOF'
+{"version": 3, "skills": {"node": {"source": "a"}, "frontend-design": {"source": "b"},
+  "vercel-react-best-practices": {"source": "c"}, "pufferlib": {"source": "d"}}, "dismissed": {}}
+EOF
+  printf '{"aws-iam": {"version": "v3"}, "aws-not-vendored": {"version": "v3"}}\n' >"$HOME/.agents/skills/.aws-cli-skills.lock"
+  export DOTFILES_SURFACE_HOST=op
+  run python3 "$SCRIPT" --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *'would unlock-skill'*'.skill-lock.json node'* ]] || false
+  jq -e '.skills.node' "$HOME/.agents/.skill-lock.json" >/dev/null
+  run python3 "$SCRIPT"
+  [ "$status" -eq 0 ]
+  jq -e '.skills | keys == ["pufferlib"]' "$HOME/.agents/.skill-lock.json" >/dev/null
+  jq -e '.version == 3 and .dismissed == {}' "$HOME/.agents/.skill-lock.json" >/dev/null
+  jq -e 'keys == ["aws-not-vendored"]' "$HOME/.agents/skills/.aws-cli-skills.lock" >/dev/null
+}
+
+@test "an empty AWS installer lock file is left alone" {
+  seed
+  mkdir -p "$HOME/.agents/skills"
+  : >"$HOME/.agents/skills/.aws-cli-skills.lock"
+  export DOTFILES_SURFACE_HOST=op
+  run python3 "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [ ! -s "$HOME/.agents/skills/.aws-cli-skills.lock" ]
 }

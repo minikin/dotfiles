@@ -26,9 +26,11 @@ regexes = [
 description = "Upstream MIT attribution in the provenanced Kubernetes skill"
 paths = ['''^agents/skills/kubernetes-skill/LICENSE$''']
 [[rules.allowlists]]
-description = "A spoofed-domain example address in the vendored AWS skills. scripts/check-secrets.sh allows the same one."
+description = "A spoofed-domain example address in the one vendored AWS file that uses it. scripts/check-secrets.sh allows the same one."
 condition = "AND"
-paths = ['''^agents/skills/aws-[a-z0-9-]+/''']
+paths = [
+  '''^agents/skills/aws-amplify/references/access-control\.md$''',
+]
 regexTarget = "match"
 regexes = ['''^attacker@example\.com\.evil\.net$''']
 
@@ -42,9 +44,21 @@ description = "Linuxbrew's fixed prefix /home/linuxbrew/.linuxbrew, which belong
 regexTarget = "match"
 regexes = ['''^/home/linuxbrew/$''']
 [[rules.allowlists]]
-description = "Example home folders in the vendored AWS skills. scripts/check-secrets.sh allows the same ones."
+description = "Example home folders in the vendored AWS files that use them. scripts/check-secrets.sh allows the same ones."
 condition = "AND"
-paths = ['''^agents/skills/aws-[a-z0-9-]+/''']
+paths = [
+  '''^agents/skills/aws-ai-ml/references/dataset-quality/references/bring-your-own-spec\.md$''',
+  '''^agents/skills/aws-ai-ml/references/dataset-quality/references/deduplication/overview\.md$''',
+  '''^agents/skills/aws-ai-ml/references/dataset-quality/references/quality-job-submit\.md$''',
+  '''^agents/skills/aws-ai-ml/references/dataset-quality/references/taxonomy/overview\.md$''',
+  '''^agents/skills/aws-ai-ml/references/dataset-transformation/scripts/manifest_writer\.py$''',
+  '''^agents/skills/aws-ai-ml/references/finetuning/references/training-sessions/references/placeholders\.md$''',
+  '''^agents/skills/aws-ai-ml/references/finetuning/scripts/choose_compute\.py$''',
+  '''^agents/skills/aws-ai-ml/references/human-in-the-loop/references/label-studio-space\.md$''',
+  '''^agents/skills/aws-ai-ml/references/model-deployment/references/optimization/benchmark-workflow\.md$''',
+  '''^agents/skills/aws-ai-ml/references/model-deployment/references/optimization/recommendation-workflow\.md$''',
+  '''^agents/skills/aws-iam/references/aws-iam-policy-generation\.md$''',
+]
 regexTarget = "match"
 regexes = ['''^/home/(user|me|services|sagemaker-user)/$''']
 
@@ -62,8 +76,18 @@ regex = '''(op:/{2}|--vaul[t][= ]+["']?[A-Za-z0-9])'''
 keywords = ["op:/", "vault"]
 
 [[allowlists]]
-description = "Placeholder values in the vendored AWS skills: a local dev server login and a pagination token (base64 of {\"offset\":100})"
-regexes = [
-  '''^"?local:local"?$''',
-  '''^eyJvZmZzZXQiOjEwMH0=$''',
+description = "A local dev server login placeholder in the vendored aws-amplify skill"
+condition = "AND"
+paths = [
+  '''^agents/skills/aws-amplify/references/backend-auth-data-api\.md$''',
+  '''^agents/skills/aws-amplify/references/backend-local-dev-server\.md$''',
 ]
+regexes = ['''^"?local:local"?$''']
+
+[[allowlists]]
+description = "A pagination token placeholder (base64 of {\"offset\":100}) in the vendored aws-observability skill"
+condition = "AND"
+paths = [
+  '''^agents/skills/aws-observability/references/cloudwatch-omni/context-graph\.md$''',
+]
+regexes = ['''^eyJvZmZzZXQiOjEwMH0=$''']

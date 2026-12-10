@@ -8,6 +8,10 @@ default:
 install *args:
     ./install.sh {{args}}
 
+# Uninstall the plugins whose skills agents/skills vendors (rollout_uninstall_plugins in agents/surface.json). Run only after the per-provider loader check lists the vendored skills, e.g. `just surface-rollout --dry-run`
+surface-rollout *args:
+    python3 scripts/sync-agent-surface.py --rollout {{args}}
+
 # Shellcheck, bats asserts, zsh syntax (zsh/ and agy/), compose config (if docker is installed), offline Markdown links, the Brewfile inventory, prose rules and actionlint (if installed)
 lint:
     #!/usr/bin/env bash

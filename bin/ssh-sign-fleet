@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# gpg.ssh.program for the fleet repositories on M5-PRO. It signs with the dedicated fleet key held by
+# the launchd ssh-agent and loads that key, and only that key, from the login Keychain when the agent
+# lost it (after a reboot or `ssh-add -D`). It never shows a dialog: a missing Keychain entry fails at
+# once, so git's caller sees a signing error instead of a hang.
+set -u
+
+key=${FLEET_SIGNING_KEY:-$HOME/.ssh/fleet_signing_ed25519}
+
+# git may run under a shell whose SSH_AUTH_SOCK points at another agent (1Password, a forwarded one).
+sock=$(launchctl getenv SSH_AUTH_SOCK 2>/dev/null || true)
+if [[ -n $sock ]]; then
+  export SSH_AUTH_SOCK=$sock
+fi
+
+if ! ssh-add -T "$key.pub" >/dev/null 2>&1; then
+  if ! SSH_ASKPASS_REQUIRE=never ssh-add -q --apple-use-keychain "$key" </dev/null >/dev/null 2>&1; then
+    echo "ssh-sign-fleet: fleet key unavailable ($key is in neither the agent nor the Keychain)" >&2
+    exit 1
+  fi
+fi
+
+exec "${FLEET_SSH_KEYGEN:-/usr/bin/ssh-keygen}" "$@"

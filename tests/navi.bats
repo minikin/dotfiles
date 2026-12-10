@@ -197,5 +197,5 @@ subprocess.run(
 )
 PYTHON
   [ "$status" -eq 0 ]
-  [ "${lines[-1]}" = "startup-ok unset" ]
+  [ "${lines[${#lines[@]}-1]}" = "startup-ok unset" ]
 }

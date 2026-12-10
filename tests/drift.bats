@@ -73,3 +73,13 @@ line_for() { grep -E " $1( |$)" <<<"$output"; }
   [ "$status" -eq 0 ]
   [[ $output != *rex-orchestrator* ]] || false
 }
+
+@test "drift: lists the skill links from scripts/skill-links.sh" {
+  mkdir -p "$HOME/.codex/skills"
+  ln -s "$DOTFILES/agents/skills/astral-uv" "$HOME/.codex/skills/astral-uv"
+  drift
+  [ "$status" -eq 0 ]
+  [[ $(line_for '~/.codex/skills/astral-uv') == "linked "* ]] || false
+  [[ $(line_for '~/.agents/skills/astral-uv') == "missing "* ]] || false
+  [ -z "$(line_for '~/.claude/skills/tob-rust-review')" ]
+}

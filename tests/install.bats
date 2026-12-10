@@ -42,6 +42,87 @@ SETTINGS() { echo "$HOME/.claude/settings.json"; }
   [ "$n" -ge 10 ]
 }
 
+@test "install: every agents/skills folder is linked into the three skill folders, plugin skills skip Claude" {
+  run_install
+  [ "$status" -eq 0 ]
+  n=0 plugin=0
+  for dir in "$DOTFILES"/agents/skills/*/; do
+    name=$(basename "$dir")
+    n=$((n + 1))
+    for root in .agents/skills .codex/skills; do
+      [[ $HOME/$root/$name -ef $dir ]] || { echo "not linked: ~/$root/$name"; return 1; }
+    done
+    if grep -q '^claude: plugin ' "$dir/PROVENANCE.md"; then
+      plugin=$((plugin + 1))
+      [ ! -e "$HOME/.claude/skills/$name" ] || { echo "plugin skill linked for Claude: $name"; return 1; }
+    else
+      [[ $HOME/.claude/skills/$name -ef $dir ]] || { echo "not linked: ~/.claude/skills/$name"; return 1; }
+    fi
+  done
+  [ "$n" -eq "$(grep -cv '^#' "$DOTFILES/agents/skill-inventory.txt")" ]
+  [ "$plugin" -eq 12 ]
+  [ -L "$HOME/.codex/skills/tob-rust-review" ]
+  [ ! -e "$HOME/.claude/skills/tob-rust-review" ]
+  [[ $HOME/.claude/skills/beautiful-rust-review -ef $DOTFILES/agents/skills/beautiful-rust-review ]] || false
+}
+
+@test "install: a skill folder in the way is backed up outside the skills folder" {
+  mkdir -p "$HOME/.claude/skills/aws-iam"
+  printf 'old\n' > "$HOME/.claude/skills/aws-iam/SKILL.md"
+  run_install
+  [ "$status" -eq 0 ]
+  [[ $HOME/.claude/skills/aws-iam -ef $DOTFILES/agents/skills/aws-iam ]] || false
+  backups=("$HOME"/.config/dotfiles/skill-backups/.claude_skills/aws-iam.bak-*)
+  [ "${#backups[@]}" -eq 1 ]
+  [ "$(cat "${backups[0]}/SKILL.md")" = old ]
+  [ -z "$(find "$HOME/.claude/skills" -maxdepth 1 -name '*.bak-*')" ]
+}
+
+@test "install: a backed-up relative skill link is restored to its original path and target" {
+  mkdir -p "$HOME/skills-src/aws-iam" "$HOME/.claude/skills"
+  printf 'mine\n' > "$HOME/skills-src/aws-iam/SKILL.md"
+  ln -s ../../skills-src/aws-iam "$HOME/.claude/skills/aws-iam"
+  mkdir -p "$HOME/.codex/skills/node"
+  printf 'old\n' > "$HOME/.codex/skills/node/SKILL.md"
+  run_install
+  [ "$status" -eq 0 ]
+  manifest=$HOME/.config/dotfiles/skill-backups/MANIFEST.tsv
+  link_bak=$(awk -F'\t' -v d="$HOME/.claude/skills/aws-iam" '$2 == d { print $1 }' "$manifest")
+  dir_bak=$(awk -F'\t' -v d="$HOME/.codex/skills/node" '$2 == d { print $1 }' "$manifest")
+  [ -n "$link_bak" ]
+  [ -n "$dir_bak" ]
+  grep -qxF "$link_bak"$'\t'"$HOME/.claude/skills/aws-iam"$'\tlink\t../../skills-src/aws-iam' "$manifest"
+  grep -qxF "$dir_bak"$'\t'"$HOME/.codex/skills/node"$'\tdir\t-' "$manifest"
+  run "$DOTFILES/scripts/restore-skill-backup.sh" --dry-run "$link_bak"
+  [ "$status" -eq 0 ]
+  [[ $HOME/.claude/skills/aws-iam -ef $DOTFILES/agents/skills/aws-iam ]] || false
+  run "$DOTFILES/scripts/restore-skill-backup.sh" "$link_bak"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$HOME/.claude/skills/aws-iam")" = ../../skills-src/aws-iam ]
+  [ ! -e "$link_bak" ]
+  [ ! -L "$link_bak" ]
+  [ "$(cat "$HOME/.claude/skills/aws-iam/SKILL.md")" = mine ]
+  run "$DOTFILES/scripts/restore-skill-backup.sh" "$dir_bak"
+  [ "$status" -eq 0 ]
+  [ ! -L "$HOME/.codex/skills/node" ]
+  [ "$(cat "$HOME/.codex/skills/node/SKILL.md")" = old ]
+}
+
+@test "restore-skill-backup.sh refuses an unknown backup and a real folder at the original path" {
+  mkdir -p "$HOME/.codex/skills/node"
+  run_install
+  [ "$status" -eq 0 ]
+  bak=$(cut -f1 "$HOME/.config/dotfiles/skill-backups/MANIFEST.tsv" | head -1)
+  run "$DOTFILES/scripts/restore-skill-backup.sh" "$HOME/nowhere"
+  [ "$status" -eq 1 ]
+  rm "$HOME/.codex/skills/node"
+  mkdir "$HOME/.codex/skills/node"
+  run "$DOTFILES/scripts/restore-skill-backup.sh" "$bak"
+  [ "$status" -eq 1 ]
+  [[ $output == *'refusing'* ]] || false
+  [ -d "$bak" ]
+}
+
 @test "install: second run is a no-op (no new backups, settings unchanged)" {
   run_install
   [ "$status" -eq 0 ]
@@ -504,6 +585,11 @@ TOML
   while IFS=$'\t' read -r src dest; do
     [[ $dest -ef $DOTFILES/$src ]] || { echo "not repointed: $dest"; return 1; }
     backups=("$dest".bak-*)
+    if [[ $src == agents/skills/* ]]; then
+      root=${dest%/*}
+      root=${root#"$HOME"/}
+      backups=("$HOME/.config/dotfiles/skill-backups/${root//\//_}/${dest##*/}".bak-*)
+    fi
     [ "${#backups[@]}" -eq 1 ] || { echo "backups for $dest: ${#backups[@]}"; return 1; }
     [ -L "${backups[0]}" ]
   done < <(link_pairs)

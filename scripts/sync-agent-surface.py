@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Apply agents/surface.json under $HOME.
 
-File edits are the sync. --cli also runs claude plugin uninstall and
+File edits are the sync. --rollout also uninstalls rollout_uninstall_plugins,
+the plugins whose skills agents/skills now vendors. Run it only after the
+per-provider loader check sees the vendored copies (just surface-rollout).
+--cli also runs claude plugin uninstall and
 claude mcp logout for the account-level connectors. Those connectors are
 shared by the Claude account, so the list is only servers unused on every
 machine. Google Drive and Claude Docs stay. Account-synced plugins are
@@ -22,6 +25,10 @@ SKILL_ROOTS = (
     ".claude/skills",
     ".agents/skills",
     ".codex/skills",
+)
+SKILL_LOCKS = (
+    ".agents/.skill-lock.json",
+    ".agents/skills/.aws-cli-skills.lock",
 )
 JSON_MCP_FILES = (
     ".claude.json",
@@ -87,6 +94,45 @@ def skill_names(surface: dict, host: str, home: Path) -> set[str]:
     else:
         names |= keep
     return names
+
+
+def vendored_skills(repo: Path) -> set[str]:
+    root = repo / "agents" / "skills"
+    if not root.is_dir():
+        return set()
+    return {p.name for p in root.iterdir() if p.is_dir()}
+
+
+def prune_lock(path: Path, names: set[str], dry: bool) -> None:
+    # Updaters such as `npx skills update` and the AWS CLI skills installer write into the
+    # folder they track. A vendored folder is a link into the repo, so an update would rewrite
+    # the vendored copy in place. Dropping the entry stops that: vendored skills change only by
+    # re-vendoring.
+    if path.is_symlink() or not path.is_file():
+        return
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        return
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        print(f"skip {path}: {exc}", file=sys.stderr)
+        return
+    if not isinstance(data, dict):
+        return
+    table = data.get("skills") if isinstance(data.get("skills"), dict) else data
+    dropped = sorted(names.intersection(table))
+    if not dropped:
+        return
+    for name in dropped:
+        log(dry, "unlock-skill", f"{path} {name}")
+        del table[name]
+    write_json(path, data, dry)
+
+
+def prune_skill_locks(home: Path, names: set[str], dry: bool) -> None:
+    for rel in SKILL_LOCKS:
+        prune_lock(home / rel, names, dry)
 
 
 def expand(home: Path, raw: str) -> Path:
@@ -289,6 +335,13 @@ def edit_codex(home: Path, surface: dict, dry: bool) -> None:
         path.write_text(updated, encoding="utf-8")
 
 
+def plugin_removals(surface: dict, rollout: bool) -> list[str]:
+    ids = list(surface["uninstall_plugins"])
+    if rollout:
+        ids += surface.get("rollout_uninstall_plugins", [])
+    return ids
+
+
 def run_cli(surface: dict, dry: bool) -> None:
     claude = shutil.which("claude")
     if claude is None:
@@ -330,10 +383,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Sync the agent skill, plugin, and MCP surface.")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--cli", action="store_true", help="also call claude plugin uninstall and mcp remove")
+    parser.add_argument(
+        "--rollout",
+        action="store_true",
+        help="also uninstall rollout_uninstall_plugins; run only after the loader check passes",
+    )
     parser.add_argument("--surface", type=Path, default=repo_root() / "agents" / "surface.json")
     args = parser.parse_args()
     home = Path.home()
     surface = load_surface(args.surface)
+    surface["uninstall_plugins"] = plugin_removals(surface, args.rollout)
     host = host_class()
     print(f"host {host} rl={rl_checkout(home)}")
     if args.cli:
@@ -345,6 +404,7 @@ def main() -> int:
     delete_plugin_caches(home, surface["uninstall_plugins"], args.dry_run)
     edit_mcp_json(home, surface["remove_mcp"], args.dry_run)
     edit_codex(home, surface, args.dry_run)
+    prune_skill_locks(home, vendored_skills(repo_root()), args.dry_run)
     for raw in surface["remove_paths"]:
         path = expand(home, raw)
         if path.exists() or path.is_symlink():

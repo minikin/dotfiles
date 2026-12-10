@@ -119,6 +119,38 @@ link() {  # link <repo-relative src> <dest>
   run ln -s "$src" "$dest"
 }
 
+link_skill() {  # link_skill <repo-relative src> <dest>
+  local src=$REPO/$1 dest=$2 root bak kind target
+  if [[ $dest -ef $src ]]; then
+    echo "ok   $dest"; return
+  fi
+  run mkdir -p "$(dirname "$dest")"
+  if [[ -e $dest || -L $dest ]]; then
+    # Backed up outside the skills folder: a CLI would load a backup left beside the link as a
+    # second copy of the skill.
+    root=${dest%/*}
+    root=${root#"$HOME"/}
+    bak=$(backup_path "$HOME/.config/dotfiles/skill-backups/${root//\//_}/${dest##*/}")
+    run mkdir -p "$(dirname "$bak")"
+    # A moved relative link no longer resolves, so the manifest keeps its original path and
+    # target. scripts/restore-skill-backup.sh reads it.
+    if [[ -L $dest ]]; then
+      kind=link target=$(readlink "$dest")
+    elif [[ -d $dest ]]; then
+      kind=dir target=-
+    else
+      kind=file target=-
+    fi
+    run mv "$dest" "$bak"
+    if (( DRY )); then
+      echo "+ record $bak in skill-backups/MANIFEST.tsv"
+    else
+      printf '%s\t%s\t%s\t%s\n' "$bak" "$dest" "$kind" "$target" >>"$HOME/.config/dotfiles/skill-backups/MANIFEST.tsv"
+    fi
+  fi
+  run ln -s "$src" "$dest"
+}
+
 link_to() {  # link_to <absolute target outside the repo> <dest>
   local target=$1 dest=$2
   if [[ -L $dest && $(readlink "$dest") == "$target" ]]; then
@@ -219,33 +251,9 @@ link claude/session-context.sh "$HOME/.claude/session-context.sh"
 link claude/where.sh          "$HOME/.claude/where.sh"
 link agents/AGENTS.md         "$HOME/.codex/AGENTS.md"
 link agents/AGENTS.md         "$HOME/.config/dotfiles/AGENTS.md"   # agy includes it by this path
-link agents/skills/review-prs "$HOME/.agents/skills/review-prs"
-link agents/skills/review-prs "$HOME/.claude/skills/review-prs"
-link agents/skills/review-prs "$HOME/.codex/skills/review-prs"
-link agents/skills/shipwright "$HOME/.agents/skills/shipwright"
-link agents/skills/shipwright "$HOME/.claude/skills/shipwright"
-link agents/skills/shipwright "$HOME/.codex/skills/shipwright"
-link agents/skills/beautiful-typescript "$HOME/.agents/skills/beautiful-typescript"
-link agents/skills/beautiful-typescript "$HOME/.claude/skills/beautiful-typescript"
-link agents/skills/beautiful-typescript "$HOME/.codex/skills/beautiful-typescript"
-link agents/skills/terraform-skill "$HOME/.agents/skills/terraform-skill"
-link agents/skills/terraform-skill "$HOME/.claude/skills/terraform-skill"
-link agents/skills/terraform-skill "$HOME/.codex/skills/terraform-skill"
-link agents/skills/terraform-style-guide "$HOME/.agents/skills/terraform-style-guide"
-link agents/skills/terraform-style-guide "$HOME/.claude/skills/terraform-style-guide"
-link agents/skills/terraform-style-guide "$HOME/.codex/skills/terraform-style-guide"
-link agents/skills/terraform-test "$HOME/.agents/skills/terraform-test"
-link agents/skills/terraform-test "$HOME/.claude/skills/terraform-test"
-link agents/skills/terraform-test "$HOME/.codex/skills/terraform-test"
-link agents/skills/refactor-module "$HOME/.agents/skills/refactor-module"
-link agents/skills/refactor-module "$HOME/.claude/skills/refactor-module"
-link agents/skills/refactor-module "$HOME/.codex/skills/refactor-module"
-link agents/skills/kubernetes-skill "$HOME/.agents/skills/kubernetes-skill"
-link agents/skills/kubernetes-skill "$HOME/.claude/skills/kubernetes-skill"
-link agents/skills/kubernetes-skill "$HOME/.codex/skills/kubernetes-skill"
-link agents/skills/helm-gitops "$HOME/.agents/skills/helm-gitops"
-link agents/skills/helm-gitops "$HOME/.claude/skills/helm-gitops"
-link agents/skills/helm-gitops "$HOME/.codex/skills/helm-gitops"
+while IFS=$'\t' read -r skill_src skill_dest; do
+  link_skill "$skill_src" "$skill_dest"
+done < <(bash "$REPO/scripts/skill-links.sh" "$REPO")
 link agents/shipwright/hooks/dispatch.sh "$HOME/.config/dotfiles/shipwright-hook.sh"
 link agents/shipwright/hooks/common.sh "$HOME/.config/dotfiles/shipwright-common.sh"
 link bin/shipwright "$HOME/.local/bin/shipwright"

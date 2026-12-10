@@ -25,6 +25,14 @@ regexes = [
 [[rules.allowlists]]
 description = "Upstream MIT attribution in the provenanced Kubernetes skill"
 paths = ['''^agents/skills/kubernetes-skill/LICENSE$''']
+[[rules.allowlists]]
+description = "A spoofed-domain example address in the one vendored AWS file that uses it. scripts/check-secrets.sh allows the same one."
+condition = "AND"
+paths = [
+  '''^agents/skills/aws-amplify/references/access-control\.md$''',
+]
+regexTarget = "match"
+regexes = ['''^attacker@example\.com\.evil\.net$''']
 
 [[rules]]
 id = "home-path"
@@ -35,6 +43,24 @@ keywords = ["/users/", "/home/"]
 description = "Linuxbrew's fixed prefix /home/linuxbrew/.linuxbrew, which belongs to no person"
 regexTarget = "match"
 regexes = ['''^/home/linuxbrew/$''']
+[[rules.allowlists]]
+description = "Example home folders in the vendored AWS files that use them. scripts/check-secrets.sh allows the same ones."
+condition = "AND"
+paths = [
+  '''^agents/skills/aws-ai-ml/references/dataset-quality/references/bring-your-own-spec\.md$''',
+  '''^agents/skills/aws-ai-ml/references/dataset-quality/references/deduplication/overview\.md$''',
+  '''^agents/skills/aws-ai-ml/references/dataset-quality/references/quality-job-submit\.md$''',
+  '''^agents/skills/aws-ai-ml/references/dataset-quality/references/taxonomy/overview\.md$''',
+  '''^agents/skills/aws-ai-ml/references/dataset-transformation/scripts/manifest_writer\.py$''',
+  '''^agents/skills/aws-ai-ml/references/finetuning/references/training-sessions/references/placeholders\.md$''',
+  '''^agents/skills/aws-ai-ml/references/finetuning/scripts/choose_compute\.py$''',
+  '''^agents/skills/aws-ai-ml/references/human-in-the-loop/references/label-studio-space\.md$''',
+  '''^agents/skills/aws-ai-ml/references/model-deployment/references/optimization/benchmark-workflow\.md$''',
+  '''^agents/skills/aws-ai-ml/references/model-deployment/references/optimization/recommendation-workflow\.md$''',
+  '''^agents/skills/aws-iam/references/aws-iam-policy-generation\.md$''',
+]
+regexTarget = "match"
+regexes = ['''^/home/(user|me|services|sagemaker-user)/$''']
 
 [[rules]]
 id = "ssh-public-key"
@@ -48,3 +74,20 @@ description = "1Password secret reference or vault name"
 # Written as op:/{2} and --vaul[t] so scripts/check-secrets.sh does not flag this file.
 regex = '''(op:/{2}|--vaul[t][= ]+["']?[A-Za-z0-9])'''
 keywords = ["op:/", "vault"]
+
+[[allowlists]]
+description = "A local dev server login placeholder in the vendored aws-amplify skill"
+condition = "AND"
+paths = [
+  '''^agents/skills/aws-amplify/references/backend-auth-data-api\.md$''',
+  '''^agents/skills/aws-amplify/references/backend-local-dev-server\.md$''',
+]
+regexes = ['''^"?local:local"?$''']
+
+[[allowlists]]
+description = "A pagination token placeholder (base64 of {\"offset\":100}) in the vendored aws-observability skill"
+condition = "AND"
+paths = [
+  '''^agents/skills/aws-observability/references/cloudwatch-omni/context-graph\.md$''',
+]
+regexes = ['''^eyJvZmZzZXQiOjEwMH0=$''']

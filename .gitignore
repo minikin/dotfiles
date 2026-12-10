@@ -9,3 +9,5 @@ __pycache__/
 *.py[cod]
 .codex/**
 .mdkb/**
+# Written by the AWS CLI skills installer into a skill folder. Vendored skills change only by re-vendoring.
+.aws-skill-metadata

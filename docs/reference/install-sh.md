@@ -93,7 +93,7 @@ The script prints a `==` header before each step.
 | 15   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
 | 16   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
 | 17   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
-| 18   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
+| 18   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers, and vendored skill names leave the skill updaters' lock files. It never passes `--rollout`: the vendored plugins (`rollout_uninstall_plugins`) go only through `just surface-rollout`, run after the per-provider loader check lists the vendored skills. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
 | 19   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
 
 ## Linked files
@@ -122,9 +122,6 @@ The script prints a `==` header before each step.
 | `claude/where.sh`        | `~/.claude/where.sh`                  |
 | `agents/AGENTS.md`       | `~/.codex/AGENTS.md`                  |
 | `agents/AGENTS.md`       | `~/.config/dotfiles/AGENTS.md` (the path `agy/GEMINI.md` includes) |
-| `agents/skills/review-prs` | `~/.agents/skills/review-prs` (also read by agy) |
-| `agents/skills/review-prs` | `~/.claude/skills/review-prs`       |
-| `agents/skills/review-prs` | `~/.codex/skills/review-prs`        |
 | `agy/GEMINI.md`          | `~/.gemini/GEMINI.md`                 |
 | `agy/guard-agents.zsh`   | `~/.gemini/config/hooks/dotfiles-guard-agents.zsh` |
 | `bin/agent-preflight`    | `~/.local/bin/agent-preflight`        |
@@ -135,7 +132,7 @@ The script prints a `==` header before each step.
 | `bin/shipwright`         | `~/.local/bin/shipwright`             |
 | `agents/shipwright/hooks/dispatch.sh` | `~/.config/dotfiles/shipwright-hook.sh` |
 | `agents/shipwright/hooks/common.sh` | `~/.config/dotfiles/shipwright-common.sh` |
-| Shipwright and its stack skills under `agents/skills/` | Same names under `~/.agents/skills/`, `~/.claude/skills/` and `~/.codex/skills/` |
+| Every folder under `agents/skills/`, from `scripts/skill-links.sh` | Same names under `~/.agents/skills/` (agy, Kimi Code, Grok, the T3 Cursor worker), `~/.codex/skills/` and, unless its `PROVENANCE.md` has a `claude: plugin` line, `~/.claude/skills/` |
 
 Each link is an absolute symlink to the file in the checkout. For each
 destination:
@@ -148,6 +145,18 @@ destination:
    destination (a file, a directory or a broken link) to
    `<dest>.bak-<stamp>`, and creates the link.
 
+A skill link backs up to
+`~/.config/dotfiles/skill-backups/<folder>/<name>.bak-<stamp>` instead, where
+`<folder>` is the skills folder with `/` replaced by `_` (such as
+`.claude_skills`). A CLI would load a backup left beside the link as a second
+copy of the skill. Each backup adds a line to
+`~/.config/dotfiles/skill-backups/MANIFEST.tsv`: the backup path, the original
+path, the kind (`link`, `dir` or `file`) and, for a link, its `readlink`
+target. A moved relative link no longer resolves, so
+`scripts/restore-skill-backup.sh <backup>` restores from the manifest: it
+removes the repo link at the original path and recreates the link with its
+recorded target, or moves the folder back.
+
 If `~/.local/bin/gh` is already a regular executable that is not this wrapper
 (such as a standalone `gh` binary), `install.sh` skips it with a warning
 instead of moving it aside.
@@ -157,7 +166,7 @@ After the links, if
 it is moved to `config.ghostty.bak-<stamp>`. Ghostty reads that file after
 `~/.config/ghostty/config`, so any copy of it overrides the linked config.
 
-`just drift` reads the same `link` lines and reports each destination as
+`just drift` reads the same `link` lines and the `scripts/skill-links.sh` list, and reports each destination as
 `linked`, `elsewhere` (a symlink that does not resolve to the repo file,
 printed with its target), `same (copy)`, `DIFFERS` or `missing`. When
 `~/.claude/skills/rex-orchestrator` exists it also reports

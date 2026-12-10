@@ -1,5 +1,5 @@
 {
-  "note": "Plugins to uninstall, skills to delete, and local MCP servers to drop. Kept plugins and skills are whatever is not listed. design@synced stays installed and disabled. The five aws-* names stay only on the OP Mac. rex and the listed Mac skills stay on both Macs. The RL skills stay on dev-oleksandr only when a m1-game-rl checkout exists.",
+  "note": "Plugins to uninstall, skills to delete, and local MCP servers to drop. Kept plugins and skills are whatever is not listed. design@synced stays installed and disabled. Skill deletes skip links, so the agents/skills links install.sh makes stay on every host, including every vendored aws-* skill. The aws_prefix rule deletes only real aws-* folders that are not links, and on the OP Mac it spares the five aws_keep_on_op names. rex and the listed Mac skills stay on both Macs. The RL skills stay on dev-oleksandr only when a m1-game-rl checkout exists. rollout_uninstall_plugins (beautiful-rust and astral, whose skills agents/skills vendors) are uninstalled only by just surface-rollout, which runs after the per-provider loader check sees the vendored copies. keep_enabled lists every plugin a claude: plugin line in agents/skills names.",
   "uninstall_plugins": [
     "warp@claude-code-warp",
     "warp@codex-warp",
@@ -24,12 +24,18 @@
     "productivity@synced",
     "rust-cli-skills@synced"
   ],
+  "rollout_uninstall_plugins": [
+    "beautiful-rust@beautiful-rust",
+    "astral@astral-sh"
+  ],
   "leave_disabled": [
     "design@synced"
   ],
   "keep_enabled": [
     "rust-review@trailofbits",
     "property-based-testing@trailofbits",
+    "backend-development@claude-code-workflows",
+    "frontend-design@claude-plugins-official",
     "human-writing@minikin-skills",
     "rust-analyzer-lsp@claude-plugins-official"
   ],
@@ -87,17 +93,12 @@
     ],
     "op": [
       "system-design",
-      "moshi-visuals",
-      "web-design-guidelines"
+      "moshi-visuals"
     ],
     "dev": [
       "rex",
-      "vercel-react-best-practices",
       "moshi-visuals",
-      "web-design-guidelines",
-      "show-me",
-      "visual-pr",
-      "rust-async-patterns"
+      "show-me"
     ],
     "dev_without_rl": [
       "pufferlib",

@@ -8,6 +8,10 @@ default:
 install *args:
     ./install.sh {{args}}
 
+# Uninstall the plugins whose skills agents/skills vendors (rollout_uninstall_plugins in agents/surface.json). Run only after the per-provider loader check lists the vendored skills, e.g. `just surface-rollout --dry-run`
+surface-rollout *args:
+    python3 scripts/sync-agent-surface.py --rollout {{args}}
+
 # Shellcheck, bats asserts, zsh syntax (zsh/ and agy/), compose config (if docker is installed), offline Markdown links, the Brewfile inventory, prose rules and actionlint (if installed)
 lint:
     #!/usr/bin/env bash
@@ -81,7 +85,8 @@ drift:
     #!/usr/bin/env bash
     set -euo pipefail
     tilde="~"   # a literal ~ in a replacement is tilde-expanded by bash 5.2+
-    grep '^link ' install.sh | while read -r _ src dest _; do
+    { awk '/^link / { print $2 "\t" $3 }' install.sh; scripts/skill-links.sh; } |
+    while IFS=$'\t' read -r src dest; do
       dest=${dest//\"/}
       dest=${dest/\$HOME/$HOME}
       target=""

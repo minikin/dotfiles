@@ -77,6 +77,12 @@ if [[ -n ${DOTFILES_DOCKER_HOST+x} ]]; then DOCKER_HOST_ALIAS=$DOTFILES_DOCKER_H
 if [[ -n $DOCKER_HOST_ALIAS && ( ! $DOCKER_HOST_ALIAS =~ ^[A-Za-z0-9][A-Za-z0-9._-]{1,62}$ || $DOCKER_HOST_ALIAS == default ) ]]; then
   echo "!! DOTFILES_DOCKER_HOST must be an ssh host alias such as macbook2, got: $DOCKER_HOST_ALIAS" >&2; exit 2
 fi
+# Which agent skills scripts/sync-agent-surface.py keeps: op (the main Mac), older or dev.
+if [[ -n ${DOTFILES_SURFACE_HOST+x} ]]; then SURFACE_HOST=$DOTFILES_SURFACE_HOST; else SURFACE_HOST=$(saved_conf DOTFILES_SURFACE_HOST); fi
+case $SURFACE_HOST in
+  ''|op|older|dev) ;;
+  *) echo "!! DOTFILES_SURFACE_HOST must be op, older or dev, got: $SURFACE_HOST" >&2; exit 2 ;;
+esac
 # Checked before anything is written: a context of that name pointing elsewhere is never selected.
 DOCKER_ENDPOINT=${DOCKER_HOST_ALIAS:+ssh://$DOCKER_HOST_ALIAS}
 docker_ctx_endpoint=''
@@ -870,8 +876,8 @@ fi
 
 # ~/.config/dotfiles/config: machine settings read by zshrc. DOTFILES_DIR is where this repo
 # lives. DOTFILES_PERSONAL_DIR is the second identity's folder, taken from this run's answers
-# or from an existing identity.toml. DOTFILES_SSD_DIR and DOTFILES_DOCKER_HOST were resolved at
-# the top.
+# or from an existing identity.toml. DOTFILES_SSD_DIR, DOTFILES_DOCKER_HOST and
+# DOTFILES_SURFACE_HOST were resolved at the top.
 echo "== machine settings (~/.config/dotfiles/config)"
 if [[ -z ${PDIR_ABS:-} && -f $IDENTITY ]]; then
   PDIR_ABS=$(sed -n 's/^--when\.repositories = \["\(.*\)"\]$/\1/p' "$IDENTITY" | head -1)
@@ -879,7 +885,7 @@ if [[ -z ${PDIR_ABS:-} && -f $IDENTITY ]]; then
   [[ $PDIR_ABS == */path/to/* ]] && PDIR_ABS=''   # still the template placeholder
 fi
 if (( DRY )); then
-  echo "+ write $CONF (DOTFILES_DIR=$REPO${PDIR_ABS:+, DOTFILES_PERSONAL_DIR=$PDIR_ABS}${SSD_DIR:+, DOTFILES_SSD_DIR=$SSD_DIR}${DOCKER_HOST_ALIAS:+, DOTFILES_DOCKER_HOST=$DOCKER_HOST_ALIAS})"
+  echo "+ write $CONF (DOTFILES_DIR=$REPO${PDIR_ABS:+, DOTFILES_PERSONAL_DIR=$PDIR_ABS}${SSD_DIR:+, DOTFILES_SSD_DIR=$SSD_DIR}${DOCKER_HOST_ALIAS:+, DOTFILES_DOCKER_HOST=$DOCKER_HOST_ALIAS}${SURFACE_HOST:+, DOTFILES_SURFACE_HOST=$SURFACE_HOST})"
 else
   mkdir -p "${CONF%/*}"
   {
@@ -888,6 +894,7 @@ else
     [[ -n ${PDIR_ABS:-} ]] && printf 'DOTFILES_PERSONAL_DIR=%q\n' "$PDIR_ABS"
     if [[ -n $SSD_DIR ]]; then printf 'DOTFILES_SSD_DIR=%q\n' "$SSD_DIR"; fi
     if [[ -n $DOCKER_HOST_ALIAS ]]; then printf 'DOTFILES_DOCKER_HOST=%q\n' "$DOCKER_HOST_ALIAS"; fi
+    if [[ -n $SURFACE_HOST ]]; then printf 'DOTFILES_SURFACE_HOST=%q\n' "$SURFACE_HOST"; fi
   } > "$CONF.tmp"
   if cmp -s "$CONF.tmp" "$CONF"; then rm -f "$CONF.tmp"; echo "ok   $CONF (unchanged)"
   else mv "$CONF.tmp" "$CONF"; echo "ok   wrote $CONF"; fi
@@ -951,9 +958,9 @@ fi
 
 echo "== agent surface"
 if (( DRY )); then
-  python3 "$REPO/scripts/sync-agent-surface.py" --dry-run
+  DOTFILES_SURFACE_HOST=$SURFACE_HOST python3 "$REPO/scripts/sync-agent-surface.py" --dry-run
 else
-  python3 "$REPO/scripts/sync-agent-surface.py"
+  DOTFILES_SURFACE_HOST=$SURFACE_HOST python3 "$REPO/scripts/sync-agent-surface.py"
 fi
 
 echo "== checks"

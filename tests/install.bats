@@ -1827,6 +1827,26 @@ STUB
   [ ! -e "$HOME/.zshrc" ]
 }
 
+@test "install: a bad DOTFILES_SURFACE_HOST is rejected before any change" {
+  for bad in prod OP 'dev; x'; do
+    DOTFILES_SURFACE_HOST=$bad run_install
+    [ "$status" -eq 2 ]
+    [[ $output == *"DOTFILES_SURFACE_HOST must be op, older or dev"* ]] || false
+  done
+  [ ! -e "$HOME/.zshrc" ]
+}
+
+@test "install: DOTFILES_SURFACE_HOST is saved and a later run keeps it" {
+  DOTFILES_SURFACE_HOST=dev run_install
+  [ "$status" -eq 0 ]
+  grep -qx 'DOTFILES_SURFACE_HOST=dev' "$HOME/.config/dotfiles/config"
+  [[ $output == *"host dev "* ]] || false
+  run_install
+  [ "$status" -eq 0 ]
+  grep -qx 'DOTFILES_SURFACE_HOST=dev' "$HOME/.config/dotfiles/config"
+  [[ $output == *"host dev "* ]] || false
+}
+
 @test "install: the saved config is read as data and never run" {
   mkdir -p "$HOME/.config/dotfiles"
   printf 'DOTFILES_SSD_DIR=$(touch %s/pwned)/x\n' "$BATS_TEST_TMPDIR" > "$HOME/.config/dotfiles/config"

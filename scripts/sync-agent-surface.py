@@ -50,16 +50,35 @@ def load_surface(path: Path) -> dict:
     return data
 
 
-def host_class() -> str:
-    forced = os.environ.get("DOTFILES_SURFACE_HOST", "")
-    if forced in {"op", "older", "dev"}:
-        return forced
-    name = os.uname().nodename.lower()
-    if name.startswith("dev-oleksandr"):
-        return "dev"
-    if "oleksandrs-macbook" in name or name.startswith("oleksandrs"):
-        return "older"
-    return "op"
+HOST_CLASSES = ("op", "older", "dev")
+
+
+def saved_conf(home: Path, name: str) -> str | None:
+    """The value install.sh saved in ~/.config/dotfiles/config, read as text, never sourced."""
+    conf = home / ".config" / "dotfiles" / "config"
+    if not conf.is_file():
+        return None
+    value = None
+    for line in conf.read_text(encoding="utf-8").splitlines():
+        if line.startswith(f"{name}="):
+            value = line.split("=", 1)[1]
+    return value
+
+
+def host_class(home: Path) -> str | None:
+    # The environment wins, so install.sh can pass a value it has not saved yet. zshrc does not
+    # export the saved one, so `just surface-rollout` reads the config file itself.
+    value = os.environ.get("DOTFILES_SURFACE_HOST")
+    if value is None:
+        value = saved_conf(home, "DOTFILES_SURFACE_HOST")
+    # Unset is not op: an existing older Mac or dev VM has no saved class yet, and syncing it as
+    # op would delete skills it keeps.
+    if not value:
+        return None
+    # A typo must not fall back to op: op deletes skills the other hosts keep.
+    if value not in HOST_CLASSES:
+        raise SystemExit(f"DOTFILES_SURFACE_HOST must be one of {', '.join(HOST_CLASSES)}, got: {value}")
+    return value
 
 
 def rl_checkout(home: Path) -> bool:
@@ -393,12 +412,14 @@ def main() -> int:
     home = Path.home()
     surface = load_surface(args.surface)
     surface["uninstall_plugins"] = plugin_removals(surface, args.rollout)
-    host = host_class()
-    print(f"host {host} rl={rl_checkout(home)}")
+    host = host_class(home)
+    print(f"host {host or 'unset'} rl={rl_checkout(home)}")
     if args.cli:
         run_cli(surface, args.dry_run)
-    names = skill_names(surface, host, home)
-    delete_skills(home, names, args.dry_run)
+    if host is None:
+        print("skip skill deletes: set DOTFILES_SURFACE_HOST to op, older or dev (see docs/reference/install-sh.md)")
+    else:
+        delete_skills(home, skill_names(surface, host, home), args.dry_run)
     edit_settings(home, surface, args.dry_run)
     edit_installed(home, surface["uninstall_plugins"], args.dry_run)
     delete_plugin_caches(home, surface["uninstall_plugins"], args.dry_run)

@@ -238,3 +238,35 @@ EOF
   [ "$status" -eq 0 ]
   [ ! -s "$HOME/.agents/skills/.aws-cli-skills.lock" ]
 }
+
+@test "host class: unset skips every skill delete instead of syncing as op" {
+  seed
+  mkdir -p "$HOME/.claude/skills/rust-async-patterns"
+  unset DOTFILES_SURFACE_HOST
+  run python3 "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ $output == *"host unset rl="* ]] || false
+  [[ $output == *"skip skill deletes: set DOTFILES_SURFACE_HOST"* ]] || false
+  [ -d "$HOME/.claude/skills/aws-iam" ]
+  [ -d "$HOME/.claude/skills/rust-async-patterns" ]
+  [ -d "$HOME/.claude/skills/ocr-document-processing-skill" ]
+}
+
+@test "host class: the saved config sets it, and the environment wins over it" {
+  mkdir -p "$HOME/.config/dotfiles"
+  printf 'DOTFILES_DIR=/x\nDOTFILES_SURFACE_HOST=older\n' > "$HOME/.config/dotfiles/config"
+  unset DOTFILES_SURFACE_HOST
+  run python3 "$SCRIPT" --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *"host older rl="* ]] || false
+  DOTFILES_SURFACE_HOST=dev run python3 "$SCRIPT" --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *"host dev rl="* ]] || false
+}
+
+@test "host class: an unknown value fails instead of syncing as op" {
+  DOTFILES_SURFACE_HOST=prod run python3 "$SCRIPT" --dry-run
+  [ "$status" -ne 0 ]
+  [[ $output == *"DOTFILES_SURFACE_HOST must be one of op, older, dev, got: prod"* ]] || false
+  [[ $output != *"host op"* ]] || false
+}

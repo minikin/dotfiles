@@ -45,6 +45,7 @@ without changing anything.
 | `DOTFILES_T3_THEME` | Theme ID written to `~/.t3/userdata/settings.json` (any `t3/themes/<id>.json` theme or a built-in T3 theme). | Unset on macOS, `env-remote` on Linux when `defaultTheme` is unset or empty and `desktop-settings.json` is absent. |
 | `DOTFILES_SSD_DIR` | Mount point of the external drive this Mac keeps worktrees and the cargo home on, for example `/Volumes/ExtremeSSD`. Absolute or starting with `~`, not `/`. Saved in `~/.config/dotfiles/config`, so later runs keep it. See [External SSD on two Macs](../guides/external-ssd.md). | Unset keeps the saved value. Empty removes it and leaves T3's `worktreesDirectory` as it is. |
 | `DOTFILES_DOCKER_HOST` | ssh host alias whose Docker this Mac uses, for example `macbook2`. The script creates a docker context of that name with `host=ssh://<alias>` and makes it current. Two to 63 letters, digits, `.`, `_` or `-`, starting with a letter or digit, and not `default`. Saved like `DOTFILES_SSD_DIR`. | Unset keeps the saved value. Empty removes it and leaves the current docker context. |
+| `DOTFILES_SURFACE_HOST` | Which agent skills `scripts/sync-agent-surface.py` keeps on this machine: `op` for the main Mac, `older` for the older MacBook, `dev` for the dev VM. Saved like `DOTFILES_SSD_DIR`, and the script also reads the saved value when `just surface-rollout` runs it. | Unset keeps the saved value. With no value at all, the script deletes no skills and prints `skip skill deletes`. It still edits plugins and MCP servers. Empty removes the saved value. |
 | `DOTFILES_SSD_MOUNT_CHECK` | `0` accepts any existing folder as the mounted drive, in `install.sh` and `ssd.zsh`. The tests set it, since their temporary folders are not mount points. | `1`: the folder must be a mount point. |
 
 `DOTFILES_NAME` is the switch. With it set, all six values come from the
@@ -63,8 +64,11 @@ when both are set.
 A relative `DOTFILES_SSD_DIR` or `/` prints `DOTFILES_SSD_DIR must be an
 absolute path other than /`, and a `DOTFILES_DOCKER_HOST` that is not a plain
 alias prints
-`DOTFILES_DOCKER_HOST must be an ssh host alias`. Both exit 2 before anything
-is written. Unlike the identity variables, these two are read on every run.
+`DOTFILES_DOCKER_HOST must be an ssh host alias`. A `DOTFILES_SURFACE_HOST`
+other than `op`, `older` or `dev` prints
+`DOTFILES_SURFACE_HOST must be op, older or dev`. All three exit 2 before
+anything is written. Unlike the identity variables, these three are read on
+every run.
 The saved values are read from the config file as text, never sourced.
 `zsh/zshrc` does not export them, so a shell opened before a change cannot
 hand an old value back to the next run.

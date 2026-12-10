@@ -14,7 +14,7 @@
 - [Local infra](guides/local-infra.md)
 - [Dev VM on AWS](guides/dev-vm.md)
 - [Installing macOS apps](guides/mac-apps.md)
-- [Phone access with Moshi](guides/phone-access.md)
+- [Phone access](guides/phone-access.md)
 - [Project tools and MCP servers](guides/project-tools.md)
 - [Saved workflows (navi)](guides/workflows.md)
 - [Claude Code](guides/claude-code.md)

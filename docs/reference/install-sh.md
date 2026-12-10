@@ -203,17 +203,17 @@ logins`, the script appends an empty line and the contents of
 
 ```zsh
 # dotfiles: PATH for non-interactive ssh logins
-# `ssh host cmd` and Moshi setting up osewa read only ~/.zshenv, not .zprofile or .zshrc,
-# so moshi-hook (Homebrew) and osewa (~/.local/bin) must be on PATH here.
+# `ssh host cmd` and mosh starting mosh-server read only ~/.zshenv, not .zprofile or .zshrc,
+# so mosh-server (Homebrew) and herdr (~/.local/bin) must be on PATH here.
 # /opt/homebrew on macOS, Linuxbrew's prefix on Linux. A missing one is left out.
 typeset -U path
 path=($HOME/.local/bin /opt/homebrew/bin(N) /home/linuxbrew/.linuxbrew/bin(N) $path)
 ```
 
-A command run over ssh, such as `ssh host cmd` or Moshi setting up osewa,
+A command run over ssh, such as `ssh host cmd` or mosh starting `mosh-server`,
 starts a zsh that is neither a login nor an interactive shell, so it reads
 `~/.zshenv` and nothing else, see
-[Phone access with Moshi](../guides/phone-access.md). The append happens
+[Phone access](../guides/phone-access.md). The append happens
 once, like the `~/.zprofile` one.
 
 A second block, marked `dotfiles: external SSD`, is appended the same way:

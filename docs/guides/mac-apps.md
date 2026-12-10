@@ -40,7 +40,7 @@ brew install --cask tailscale-app zoom
 
 ## Third-party Homebrew tap trust
 
-Homebrew 7 refuses to load formulae or casks from untrusted third-party taps. In `Brewfile`, `, trusted: true` marks each individual formula or cask entry as trusted (`rjyo/moshi/moshi-hook`, `anomalyco/tap/opencode`, `hewigovens/tap/jayjay`, `xykong/tap/flux-markdown`).
+Homebrew 7 refuses to load formulae or casks from untrusted third-party taps. In `Brewfile`, `, trusted: true` marks each individual formula or cask entry as trusted (`anomalyco/tap/opencode`, `hewigovens/tap/jayjay`, `xykong/tap/flux-markdown`).
 
 When installing **Agent Caffeine** outside `Brewfile`, trust its tap first:
 

@@ -60,7 +60,7 @@ SETTINGS() { echo "$HOME/.claude/settings.json"; }
     fi
   done
   [ "$n" -eq "$(grep -cv '^#' "$DOTFILES/agents/skill-inventory.txt")" ]
-  [ "$plugin" -eq 14 ]
+  [ "$plugin" -eq 12 ]
   [ -L "$HOME/.codex/skills/tob-rust-review" ]
   [ ! -e "$HOME/.claude/skills/tob-rust-review" ]
   [[ $HOME/.claude/skills/beautiful-rust-review -ef $DOTFILES/agents/skills/beautiful-rust-review ]] || false

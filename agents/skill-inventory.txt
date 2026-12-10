@@ -42,8 +42,6 @@ beautiful-rust-review
 beautiful-typescript
 frontend-design
 helm-gitops
-keeler-gherkin-specs
-keeler-property-testing
 kubernetes-skill
 node
 open-code-review

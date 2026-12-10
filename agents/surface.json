@@ -36,7 +36,6 @@
     "property-based-testing@trailofbits",
     "backend-development@claude-code-workflows",
     "frontend-design@claude-plugins-official",
-    "keeler@keeler",
     "human-writing@minikin-skills",
     "rust-analyzer-lsp@claude-plugins-official"
   ],

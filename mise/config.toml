@@ -9,6 +9,11 @@ node = "26"
 pnpm = "latest"
 yq = "latest"
 helm = "latest"
+# Fleet gate tools for helix-platform, pinned to its CI. Gates run them from oracle-ops scripts
+# outside any project mise.toml, and helix-platform has none.
+kubeconform = "0.8.0"
+terraform = "1.17.3"
+zizmor = "1.30.0"
 gcloud = "latest"
 "npm:prettier" = "latest"
 "go:golang.org/x/tools/gopls" = "latest"

@@ -648,7 +648,9 @@ typeset -g _jw_title='' _jw_colour='' _jw_tint_shown=unknown
 # the hook skips it. That keeps a new tab in ~ and a cd around ~ fast.
 _jw_in_repo() {
   [[ -n ${GIT_DIR:-} ]] && return 0
-  local d=$PWD
+  local d=${PWD:-}
+  # zsh can set PWD to . when the current directory cannot be resolved.
+  [[ $d == /* ]] || return 1
   while true; do
     [[ -e $d/.jj || -e $d/.git ]] && return 0
     [[ $d == / ]] && return 1

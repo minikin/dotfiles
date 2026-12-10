@@ -44,7 +44,9 @@ _navi_trusted() {
 }
 
 _navi_update_path() {
-  local top main d=$PWD
+  local top main d=${PWD:-}
+  # zsh can set PWD to . when the current directory cannot be resolved, and ${d:h} of . is .
+  [[ $d == /* ]] || { unset NAVI_PATH; return }
   # Most directories have no .navi above them: skip the two git forks there.
   while [[ ! -d $d/.navi && $d != / ]]; do d=${d:h}; done
   [[ -d $d/.navi ]] || { unset NAVI_PATH; return }

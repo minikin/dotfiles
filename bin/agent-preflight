@@ -1,12 +1,12 @@
 #!/bin/bash
 # agent-preflight: start-of-session checks before running Claude and Codex agents on the
-# subscriptions. Moshi paired, Rex answering, no API-key variables, Claude and Codex logged in to
+# subscriptions. Rex answering, no API-key variables, Claude and Codex logged in to
 # their subscriptions, jj identity and signing configured, agy's guard hook and Rex skill, and
 # in a jj repo its Codex profile. Prints one line per check and exits 1 when any check fails.
 # Usage: agent-preflight [--limits] | --help
 #   --limits  also print the Codex weekly limit (through the experimental codex app-server).
 #             Claude has no command for its limits: /usage in a session shows them.
-# Never prints a variable's value, a name, an email, a key or the Moshi host name.
+# Never prints a variable's value, a name, an email or a key.
 set -uo pipefail
 
 limits=0
@@ -24,15 +24,6 @@ ok()   { printf 'ok    %s\n' "$*"; }
 fail() { printf 'FAIL  %s\n' "$*"; failed=1; }
 info() { printf 'info  %s\n' "$*"; }
 have() { command -v "$1" >/dev/null 2>&1; }
-
-if have moshi-hook; then
-  # Only the state line: the rest of `moshi-hook status` names the host and its owner.
-  state=$(moshi-hook status 2>/dev/null | sed -n 's/^status:[[:space:]]*//p' | head -1)
-  if [[ $state == paired ]]; then ok "moshi: paired"
-  else fail "moshi: ${state:-no status} (pair it with moshi-hook pair)"; fi
-else
-  fail "moshi: moshi-hook is not installed"
-fi
 
 if have rex; then
   # rex starts a missing local server by default, which would make this check pass.

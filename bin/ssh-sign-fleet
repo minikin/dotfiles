@@ -1,23 +1,46 @@
 #!/usr/bin/env bash
-# gpg.ssh.program for the fleet repositories on M5-PRO. It signs with the dedicated fleet key held by
-# the launchd ssh-agent and loads that key, and only that key, from the login Keychain when the agent
-# lost it (after a reboot or `ssh-add -D`). It never shows a dialog: a missing Keychain entry fails at
-# once, so git's caller sees a signing error instead of a hang.
+# gpg.ssh.program for the fleet repositories on M5-PRO. For `-Y sign` it uses the launchd ssh-agent
+# and loads the fleet key, and only that key, from the login Keychain when the agent lost it (after a
+# reboot or `ssh-add -D`). It never prompts: a missing Keychain entry fails at once with an error the
+# router classifies, instead of a hang. Verification needs no private key and goes straight through.
 set -u
 
-key=${FLEET_SIGNING_KEY:-$HOME/.ssh/fleet_signing_ed25519}
+keygen=${FLEET_SSH_KEYGEN:-/usr/bin/ssh-keygen}
+# Apple's ssh-add: --apple-use-keychain is not in upstream OpenSSH, which may come first on PATH.
+ssh_add=${FLEET_SSH_ADD:-/usr/bin/ssh-add}
 
-# git may run under a shell whose SSH_AUTH_SOCK points at another agent (1Password, a forwarded one).
-sock=$(launchctl getenv SSH_AUTH_SOCK 2>/dev/null || true)
-if [[ -n $sock ]]; then
-  export SSH_AUTH_SOCK=$sock
+sign=0 key='' prev=''
+for arg in "$@"; do
+  [[ $prev == -Y && $arg == sign ]] && sign=1
+  [[ $prev == -f ]] && key=$arg
+  prev=$arg
+done
+if (( ! sign )); then
+  exec "$keygen" "$@"
 fi
 
-if ! ssh-add -T "$key.pub" >/dev/null 2>&1; then
-  if ! SSH_ASKPASS_REQUIRE=never ssh-add -q --apple-use-keychain "$key" </dev/null >/dev/null 2>&1; then
+# git passes user.signingkey as -f. A literal key reaches us as a temp file, so fall back to the default.
+if [[ $key == *.pub ]]; then
+  key=${key%.pub}
+else
+  key=${FLEET_SIGNING_KEY:-$HOME/.ssh/fleet_signing_ed25519}
+fi
+
+# Never load the key into whatever agent the caller's SSH_AUTH_SOCK points at (1Password, a forward).
+sock=$(launchctl getenv SSH_AUTH_SOCK 2>/dev/null || true)
+if [[ -z $sock ]]; then
+  echo "ssh-sign-fleet: fleet key unavailable (no launchd ssh-agent socket)" >&2
+  exit 1
+fi
+export SSH_AUTH_SOCK=$sock
+
+if ! "$ssh_add" -T "$key.pub" >/dev/null 2>&1; then
+  # A forced askpass that fails: with askpass merely disabled, ssh-add still prompts on /dev/tty.
+  if ! SSH_ASKPASS=/usr/bin/false SSH_ASKPASS_REQUIRE=force \
+    "$ssh_add" -q --apple-use-keychain "$key" </dev/null >/dev/null 2>&1; then
     echo "ssh-sign-fleet: fleet key unavailable ($key is in neither the agent nor the Keychain)" >&2
     exit 1
   fi
 fi
 
-exec "${FLEET_SSH_KEYGEN:-/usr/bin/ssh-keygen}" "$@"
+exec "$keygen" "$@"

@@ -257,11 +257,9 @@ link bin/dotfiles-update      "$HOME/.local/bin/dotfiles-update"
 link bin/devvm                "$HOME/.local/bin/devvm"
 link bin/t3-server-setup      "$HOME/.local/bin/t3-server-setup"
 link bin/gh                   "$HOME/.local/bin/gh"
-# The fleet signer is macOS-only (launchd agent, Keychain). It has its own name so it never replaces
-# another host's ssh-sign-keychain.
-if [[ $OS == darwin* ]]; then
-  link bin/ssh-sign-fleet "$HOME/.config/git/ssh-sign-fleet"
-fi
+# Fleet signer for M5-PRO (launchd agent, Keychain). Unused elsewhere. Its own name keeps it from
+# replacing another host's ssh-sign-keychain.
+link bin/ssh-sign-fleet       "$HOME/.config/git/ssh-sign-fleet"
 
 # Ghostty on macOS also reads this file *after* ~/.config/ghostty/config; an empty or stale
 # copy silently overrides settings, so move it aside.

@@ -29,6 +29,10 @@ re_email_ok='@(example\.(com|org|net)|[A-Za-z0-9.-]+\.example|users\.noreply\.gi
 re_home='/(Users|home)/[A-Za-z0-9._-]+/'
 # Linuxbrew's fixed prefix /home/linuxbrew/.linuxbrew belongs to no person.
 re_home_ok='^/home/linuxbrew/$'
+# Placeholders the vendored AWS skills use in examples. Allowed only under agents/skills/aws-*/
+# with a PROVENANCE.md, so a real path or address anywhere else still fails.
+re_vendored_home_ok='^/home/(user|me|services|sagemaker-user)/$'
+re_vendored_email_ok='^attacker@example\.com\.evil\.net$'
 re_privkey="${dashes}BEGIN ([A-Z0-9]+ )*PRIVATE KEY${dashes}"
 re_sshkey='(ssh-(ed25519|rsa|dss)|ecdsa-sha2-nistp[0-9]+|sk-ssh-ed25519@openssh\.com) AAAA[A-Za-z0-9+/]{40,}'
 re_op="(o""p://|--vault[= ]+[\"']?[A-Za-z0-9]|\\bop (item|document) get [a-z0-9]{26}\\b)"
@@ -66,6 +70,13 @@ scan() {
   done < <(grep -nHIE -- "$1" "${files[@]}" || true)
 }
 
+vendored_aws_file() {
+  local file=$1 dir
+  [[ $file =~ ^agents/skills/aws-[a-z0-9-]+/ ]] || return 1
+  dir=${BASH_REMATCH[0]}
+  [[ -f ${dir}PROVENANCE.md && ! -L ${dir}PROVENANCE.md ]]
+}
+
 vendored_attribution_file() {
   local file=$1 provenance="${1%/*}/PROVENANCE.md"
   [[ $file =~ ^agents/skills/[^/]+/(LICENSE|NOTICE)$ &&
@@ -80,6 +91,9 @@ while IFS= read -r hit; do
   line=${rest%%:*}
   text=${rest#*:}
   while IFS= read -r addr; do
+    if vendored_aws_file "$file" && grep -qE -- "$re_vendored_email_ok" <<<"$addr"; then
+      continue
+    fi
     if ! grep -qE -- "$re_email_ok" <<<"$addr"; then
       printf '%s:%s: email address %s\n' "$file" "$line" "$addr"
       found=1
@@ -91,7 +105,11 @@ done < <(grep -nHIE -- "$re_email" "${files[@]}" || true)
 while IFS= read -r hit; do
   text=${hit#*:}; text=${text#*:}
   while IFS= read -r path; do
-    grep -qE -- "$re_home_ok" <<<"$path" || { report "$hit" "absolute home path (use ~/ or \$HOME)"; break; }
+    grep -qE -- "$re_home_ok" <<<"$path" && continue
+    if vendored_aws_file "${hit%%:*}" && grep -qE -- "$re_vendored_home_ok" <<<"$path"; then
+      continue
+    fi
+    { report "$hit" "absolute home path (use ~/ or \$HOME)"; break; }
   done < <(grep -oE -- "$re_home" <<<"$text")
 done < <(grep -nHIE -- "$re_home" "${files[@]}" || true)
 scan "$re_privkey" "private key header"

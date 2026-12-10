@@ -25,6 +25,12 @@ regexes = [
 [[rules.allowlists]]
 description = "Upstream MIT attribution in the provenanced Kubernetes skill"
 paths = ['''^agents/skills/kubernetes-skill/LICENSE$''']
+[[rules.allowlists]]
+description = "A spoofed-domain example address in the vendored AWS skills. scripts/check-secrets.sh allows the same one."
+condition = "AND"
+paths = ['''^agents/skills/aws-[a-z0-9-]+/''']
+regexTarget = "match"
+regexes = ['''^attacker@example\.com\.evil\.net$''']
 
 [[rules]]
 id = "home-path"
@@ -35,6 +41,12 @@ keywords = ["/users/", "/home/"]
 description = "Linuxbrew's fixed prefix /home/linuxbrew/.linuxbrew, which belongs to no person"
 regexTarget = "match"
 regexes = ['''^/home/linuxbrew/$''']
+[[rules.allowlists]]
+description = "Example home folders in the vendored AWS skills. scripts/check-secrets.sh allows the same ones."
+condition = "AND"
+paths = ['''^agents/skills/aws-[a-z0-9-]+/''']
+regexTarget = "match"
+regexes = ['''^/home/(user|me|services|sagemaker-user)/$''']
 
 [[rules]]
 id = "ssh-public-key"
@@ -48,3 +60,10 @@ description = "1Password secret reference or vault name"
 # Written as op:/{2} and --vaul[t] so scripts/check-secrets.sh does not flag this file.
 regex = '''(op:/{2}|--vaul[t][= ]+["']?[A-Za-z0-9])'''
 keywords = ["op:/", "vault"]
+
+[[allowlists]]
+description = "Placeholder values in the vendored AWS skills: a local dev server login and a pagination token (base64 of {\"offset\":100})"
+regexes = [
+  '''^"?local:local"?$''',
+  '''^eyJvZmZzZXQiOjEwMH0=$''',
+]

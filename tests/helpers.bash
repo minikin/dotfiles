@@ -71,10 +71,12 @@ run_install() {
 }
 
 # link_pairs: print "src<TAB>dest" (dest with $HOME expanded) for every `link` line in install.sh.
+# The skill links come from scripts/skill-links.sh, which install.sh loops over.
 link_pairs() {
   local script=${1:-$DOTFILES/install.sh}
   awk '/^link[ \t]/ { print $2 "\t" $3 }' "$script" |
     sed -e 's/"//g' -e "s|\$HOME|$HOME|g"
+  bash "$(dirname "$script")/scripts/skill-links.sh" "$(dirname "$script")"
 }
 
 # make_jj_repo <dir>: colocated jj repo with one committed change ("init") below an empty @.

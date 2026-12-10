@@ -122,9 +122,6 @@ The script prints a `==` header before each step.
 | `claude/where.sh`        | `~/.claude/where.sh`                  |
 | `agents/AGENTS.md`       | `~/.codex/AGENTS.md`                  |
 | `agents/AGENTS.md`       | `~/.config/dotfiles/AGENTS.md` (the path `agy/GEMINI.md` includes) |
-| `agents/skills/review-prs` | `~/.agents/skills/review-prs` (also read by agy) |
-| `agents/skills/review-prs` | `~/.claude/skills/review-prs`       |
-| `agents/skills/review-prs` | `~/.codex/skills/review-prs`        |
 | `agy/GEMINI.md`          | `~/.gemini/GEMINI.md`                 |
 | `agy/guard-agents.zsh`   | `~/.gemini/config/hooks/dotfiles-guard-agents.zsh` |
 | `bin/agent-preflight`    | `~/.local/bin/agent-preflight`        |
@@ -135,7 +132,7 @@ The script prints a `==` header before each step.
 | `bin/shipwright`         | `~/.local/bin/shipwright`             |
 | `agents/shipwright/hooks/dispatch.sh` | `~/.config/dotfiles/shipwright-hook.sh` |
 | `agents/shipwright/hooks/common.sh` | `~/.config/dotfiles/shipwright-common.sh` |
-| Shipwright and its stack skills under `agents/skills/` | Same names under `~/.agents/skills/`, `~/.claude/skills/` and `~/.codex/skills/` |
+| Every folder under `agents/skills/`, from `scripts/skill-links.sh` | Same names under `~/.agents/skills/` (agy, Kimi Code, Grok, the T3 Cursor worker), `~/.codex/skills/` and, unless its `PROVENANCE.md` has a `claude: plugin` line, `~/.claude/skills/` |
 
 Each link is an absolute symlink to the file in the checkout. For each
 destination:
@@ -148,6 +145,12 @@ destination:
    destination (a file, a directory or a broken link) to
    `<dest>.bak-<stamp>`, and creates the link.
 
+A skill link backs up to
+`~/.config/dotfiles/skill-backups/<folder>/<name>.bak-<stamp>` instead, where
+`<folder>` is the skills folder with `/` replaced by `_` (such as
+`.claude_skills`). A CLI would load a backup left beside the link as a second
+copy of the skill.
+
 If `~/.local/bin/gh` is already a regular executable that is not this wrapper
 (such as a standalone `gh` binary), `install.sh` skips it with a warning
 instead of moving it aside.
@@ -157,7 +160,7 @@ After the links, if
 it is moved to `config.ghostty.bak-<stamp>`. Ghostty reads that file after
 `~/.config/ghostty/config`, so any copy of it overrides the linked config.
 
-`just drift` reads the same `link` lines and reports each destination as
+`just drift` reads the same `link` lines and the `scripts/skill-links.sh` list, and reports each destination as
 `linked`, `elsewhere` (a symlink that does not resolve to the repo file,
 printed with its target), `same (copy)`, `DIFFERS` or `missing`. When
 `~/.claude/skills/rex-orchestrator` exists it also reports

@@ -1,5 +1,5 @@
 {
-  "note": "Plugins to uninstall, skills to delete, and local MCP servers to drop. Kept plugins and skills are whatever is not listed. design@synced stays installed and disabled. The five aws-* names stay only on the OP Mac. rex and the listed Mac skills stay on both Macs. The RL skills stay on dev-oleksandr only when a m1-game-rl checkout exists.",
+  "note": "Plugins to uninstall, skills to delete, and local MCP servers to drop. Kept plugins and skills are whatever is not listed. design@synced stays installed and disabled. The five aws-* names stay only on the OP Mac. rex and the listed Mac skills stay on both Macs. The RL skills stay on dev-oleksandr only when a m1-game-rl checkout exists. Skill deletes skip links, so the agents/skills links install.sh makes stay on every host. beautiful-rust and astral are uninstalled because agents/skills vendors their skills.",
   "uninstall_plugins": [
     "warp@claude-code-warp",
     "warp@codex-warp",
@@ -22,7 +22,9 @@
     "marketing@synced",
     "modern-web-guidance@synced",
     "productivity@synced",
-    "rust-cli-skills@synced"
+    "rust-cli-skills@synced",
+    "beautiful-rust@beautiful-rust",
+    "astral@astral-sh"
   ],
   "leave_disabled": [
     "design@synced"
@@ -92,12 +94,10 @@
     ],
     "dev": [
       "rex",
-      "vercel-react-best-practices",
       "moshi-visuals",
       "web-design-guidelines",
       "show-me",
-      "visual-pr",
-      "rust-async-patterns"
+      "visual-pr"
     ],
     "dev_without_rl": [
       "pufferlib",

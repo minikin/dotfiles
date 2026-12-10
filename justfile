@@ -81,7 +81,8 @@ drift:
     #!/usr/bin/env bash
     set -euo pipefail
     tilde="~"   # a literal ~ in a replacement is tilde-expanded by bash 5.2+
-    grep '^link ' install.sh | while read -r _ src dest _; do
+    { awk '/^link / { print $2 "\t" $3 }' install.sh; scripts/skill-links.sh; } |
+    while IFS=$'\t' read -r src dest; do
       dest=${dest//\"/}
       dest=${dest/\$HOME/$HOME}
       target=""

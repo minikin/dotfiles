@@ -126,10 +126,10 @@ if [[ -f $runtime_file ]]; then
     } <<<"$rt_fields" || true
     if [[ $_end == __END__ && $rt_pid =~ ^[0-9]+$ ]] && kill -0 "$rt_pid" 2>/dev/null; then
       rt_proc=$(ps -ww -p "$rt_pid" -o comm=,args= 2>/dev/null || true)
-      if [[ -n $rt_proc ]] && printf '%s\n' "$rt_proc" | grep -qiE '(T3 Code[^/]*\.app|apps/desktop/dist-electron|apps/server/dist/bin\.mjs.*--bootstrap-fd)'; then
+      if [[ -n $rt_proc ]] && grep -qiE '(T3 Code[^/]*\.app|apps/desktop/dist-electron|apps/server/dist/bin\.mjs.*--bootstrap-fd)' <<<"$rt_proc"; then
         t3_running=1
         rt_kind=desktop
-      elif [[ -n $rt_proc ]] && printf '%s\n' "$rt_proc" | grep -qiE '(^|[[:space:]/])t3([[:space:]]|$)|apps/server/dist/bin\.mjs|@t3tools/'; then
+      elif [[ -n $rt_proc ]] && grep -qiE '(^|[[:space:]/])t3([[:space:]]|$)|apps/server/dist/bin\.mjs|@t3tools/' <<<"$rt_proc"; then
         t3_running=1
         rt_kind=server
       else

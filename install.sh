@@ -257,6 +257,9 @@ link bin/dotfiles-update      "$HOME/.local/bin/dotfiles-update"
 link bin/devvm                "$HOME/.local/bin/devvm"
 link bin/t3-server-setup      "$HOME/.local/bin/t3-server-setup"
 link bin/gh                   "$HOME/.local/bin/gh"
+# Fleet signer for M5-PRO (launchd agent, Keychain). Unused elsewhere. Its own name keeps it from
+# replacing another host's ssh-sign-keychain.
+link bin/ssh-sign-fleet       "$HOME/.config/git/ssh-sign-fleet"
 
 # Ghostty on macOS also reads this file *after* ~/.config/ghostty/config; an empty or stale
 # copy silently overrides settings, so move it aside.

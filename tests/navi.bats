@@ -178,3 +178,24 @@ navi_zsh() {
   [ "$status" -eq 0 ]
   [[ $output == *"/app-ws/w1/.navi" ]] || false
 }
+
+@test "navi.zsh: startup finishes when the working directory is removed" {
+  mkdir "$BATS_TEST_TMPDIR/removed-cwd"
+  run python3 - "$REPO_ROOT/zsh/navi.zsh" "$BATS_TEST_TMPDIR/removed-cwd" <<'PYTHON'
+import os
+import subprocess
+import sys
+
+source, cwd = sys.argv[1:]
+os.chdir(cwd)
+os.rmdir(cwd)
+subprocess.run(
+    ["zsh", "-fic", 'source "$1"; print -r -- "startup-ok ${NAVI_PATH-unset}"', "zsh", source],
+    env={key: value for key, value in os.environ.items() if key != "PWD"},
+    check=True,
+    timeout=5,
+)
+PYTHON
+  [ "$status" -eq 0 ]
+  [ "${lines[${#lines[@]}-1]}" = "startup-ok unset" ]
+}

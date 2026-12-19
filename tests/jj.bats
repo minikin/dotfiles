@@ -454,6 +454,27 @@ osc() { run_zsh "$1"; output=$(cat -v <<<"$output"); }
   [ "$(wc -l < "$stub.log" | tr -d ' ')" = 1 ]
 }
 
+@test "title: startup finishes when the working directory is removed" {
+  mkdir "$BATS_TEST_TMPDIR/removed-cwd"
+  run python3 - "$REPO_ROOT/zsh/jj.zsh" "$BATS_TEST_TMPDIR/removed-cwd" <<'PYTHON'
+import os
+import subprocess
+import sys
+
+source, cwd = sys.argv[1:]
+os.chdir(cwd)
+os.rmdir(cwd)
+subprocess.run(
+    ["zsh", "-fic", 'source "$1"; print -r -- startup-ok', "zsh", source],
+    env={key: value for key, value in os.environ.items() if key not in {"PWD", "GIT_DIR"}},
+    check=True,
+    timeout=5,
+)
+PYTHON
+  [ "$status" -eq 0 ]
+  [ "$output" = startup-ok ]
+}
+
 @test "title: JW_WHERE is exported in a workspace and unset in the main checkout" {
   run_zsh "cd '$REPO' && jw feat >/dev/null 2>&1"
   run_zsh "cd '$WS/feat' && _jw_where_chpwd && zsh -fc 'print -r -- \${JW_WHERE:-unset}'; cd '$REPO' && _jw_where_chpwd && zsh -fc 'print -r -- \${JW_WHERE:-unset}'"

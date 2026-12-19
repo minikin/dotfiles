@@ -79,7 +79,7 @@ else
 fi
 
 if have codex; then
-  if env -u OPENAI_API_KEY -u CODEX_API_KEY -u CODEX_HOME codex login status 2>&1 | grep -q '^Logged in using ChatGPT'; then
+  if grep -q '^Logged in using ChatGPT' <<<"$(env -u OPENAI_API_KEY -u CODEX_API_KEY -u CODEX_HOME codex login status 2>&1)"; then
     ok "codex: logged in with ChatGPT"
   else
     fail "codex: not logged in with ChatGPT (codex login)"

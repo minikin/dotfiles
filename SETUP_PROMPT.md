@@ -26,7 +26,7 @@ Do this in order, and tell me before anything destructive:
 7. **End-to-end test, ONLY in a temp directory.** Make it with `mktemp -d`, never use a real repo, and check that every `cd` succeeded. Create a repo with `jj git init --colocate`, add a `.env` (gitignored) and a `mise.toml`, commit, then run `jw test-agent` and check that `.env` was copied, `mise install` ran, and `git status` works inside the workspace. Then `jwrm test-agent` and delete the temp dir.
 8. **Manual steps for me**, listed at the end:
    - If `install.sh --brew` printed `mise install failed` or `rustup default stable failed`, run `dotfiles-update` in a new shell. Go and Rust come from the Brewfile, and `install.sh --brew` installs the global tools in `~/.config/mise/config.toml`.
-   - Follow `docs/guides/mac-apps.md` for optional desktop casks, `.pkg` casks (`tailscale-app`, `zoom`), `agent-caffeine`, Mac App Store (`mas`) installs, manual-only apps (`Rex Beta`), and post-install macOS permissions (1Password SSH Agent, Shottr, Tailscale, OrbStack).
+   - Follow `docs/guides/mac-apps.md` for optional desktop casks, `.pkg` casks (`tailscale-app`, `zoom`), Mac App Store (`mas`) installs, and post-install macOS permissions (1Password SSH Agent, Shottr, Tailscale, OrbStack).
    - Add my signing public key(s) on GitHub as **Signing keys** (and the second key as an Authentication key if I push that folder's repos with it).
    - Restart the terminal and Claude Code.
    - In each repo I want to use with agents: `jj git init --colocate`.

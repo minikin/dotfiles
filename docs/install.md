@@ -67,8 +67,8 @@ Follow these steps in order on a fresh Mac:
    without an error. If `mise install` failed, run `dotfiles-update` in a new
    shell (see
    [Language toolchains and global mise tools](#language-toolchains-and-global-mise-tools)).
-5. Install optional desktop casks, `.pkg` casks, Mac App Store (`mas`) apps
-   and manual-only apps, then complete macOS permissions using
+5. Install optional desktop casks, `.pkg` casks and Mac App Store (`mas`)
+   apps, then complete macOS permissions using
    [Installing macOS apps](guides/mac-apps.md).
 6. Run the commands in [Verify](#verify), restart your terminal and Claude Code, and
    add your public SSH key(s) on GitHub as **Signing keys**.
@@ -90,7 +90,7 @@ exec zsh
 `--all` runs `brew bundle` first, which installs everything in the `Brewfile`:
 the JetBrains Mono Nerd Font, terminal and shell tools (`bash`,
 `tmux`, `atuin`, `ripgrep`, `fd`, `delta`, `difftastic`), jj and
-`jjui`, mise, just, `uv`, `pyenv`, `rbenv`, `ruff`, AI tools (`claude-code`,
+`jjui`, mise, just, `uv`, `rbenv`, `ruff`, AI tools (`claude-code`,
 `codex`, `opencode`, `ollama`, desktop apps), `mosh` and `herdr`
 for phone access, `libpq`, `redis`, `kcat`, API and Kubernetes tools, desktop
 productivity casks (`1password`, `orbstack`, `zed`, `shottr`,
@@ -98,14 +98,14 @@ productivity casks (`1password`, `orbstack`, `zed`, `shottr`,
 that already has non-Homebrew copies of those apps in `/Applications`, adopt
 them first with `brew install --cask --adopt <cask>` so `brew bundle` does not
 stop on existing app bundles. See [Installing macOS apps](guides/mac-apps.md)
-and [Applications](reference/applications.md) for `.pkg` casks, Mac App Store
-(`mas`) and manual-install apps.
+and [Applications](reference/applications.md) for `.pkg` casks and Mac App
+Store (`mas`) apps.
 
 `--dry-run` prints every command `install.sh` would run, prefixed with `+`,
 and a link that is already in place as `ok`. Read the `mv` lines: those are
 the files it would back up. Then run it for real. In order, it symlinks the
 configs into `$HOME`, appends the mise
-line to `~/.zprofile` and the ssh `PATH` to `~/.zshenv`, merges the Claude Code settings and the agy hook, links the Rex orchestrator skill for agy, writes your identity,
+line to `~/.zprofile` and the ssh `PATH` to `~/.zshenv`, merges the Claude Code settings and the agy hook, links the Rex orchestrator skill for agy, runs `rex skill setup`, writes your identity,
 writes the machine settings file `~/.config/dotfiles/config`, and mirrors the
 identity into git.
 [install.sh](reference/install-sh.md) describes each step.
@@ -118,9 +118,9 @@ The live configs end up as symlinks into the repo, so editing `~/.zshrc`
 edits `zsh/zshrc`. [Updating](guides/updating.md) covers committing those
 edits and pulling them on another machine.
 
-## Agent skills, plugins and MCP servers
+## Agent skills and plugins
 
-Three things the agent setup uses do not come from this repo or the
+Two things the agent setup uses do not come from this repo or the
 `Brewfile`. Install them once per Mac, before the first session with
 sub-agents:
 
@@ -142,14 +142,6 @@ sub-agents:
    mkdir -p ~/.claude/skills
    ln -s ~/src/claude-skills/skills/rex-orchestrator ~/.claude/skills/rex-orchestrator
    ./install.sh
-   ```
-
-3. Agent Caffeine, from its tap (see [Installing macOS apps](guides/mac-apps.md)),
-   registered as an MCP server for Claude and Codex:
-
-   ```sh
-   claude mcp add --scope user agent-caffeine -- "/Applications/Agent Caffeine.app/Contents/MacOS/agent-caffeine" mcp
-   env -u OPENAI_API_KEY -u CODEX_API_KEY -u CODEX_HOME codex mcp add agent-caffeine -- "/Applications/Agent Caffeine.app/Contents/MacOS/agent-caffeine" mcp
    ```
 
 For each repo you run Codex writers in, copy

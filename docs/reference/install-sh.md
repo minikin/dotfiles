@@ -39,6 +39,7 @@ without changing anything.
 | `DOTFILES_PERSONAL_KEY`   | Signing key for repos inside `DOTFILES_PERSONAL_DIR`. | The main key applies there too.   |
 | `DOTFILES_OS` | Operating system the script acts for, compared against `darwin*`. The tests set it to run the Linux path on a Mac. | `$OSTYPE` |
 | `DOTFILES_ACTIVATE_SETTINGS` | Program `--shottr` runs with `-u` to apply the shortcut change. The tests point it at a fake. | `/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings` |
+| `DOTFILES_REX_BIN` | The `rex` CLI that runs `rex skill setup`. Empty skips the step, which `fake_home` sets in tests. | `rex` on `PATH`, else the CLI in `~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/` |
 | `DOTFILES_OPENINTERMINAL_APP` | Path to `OpenInTerminal.app`. Empty skips the OpenInTerminal step, which `fake_home` sets in tests. | `/Applications/OpenInTerminal.app` |
 | `DOTFILES_LSREGISTER` | Path to macOS `lsregister` used by `scripts/configure-openinterminal.sh`. Empty in tests skips LaunchServices registration. | `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister` |
 | `DOTFILES_OIT_POLL_SLEEP` | Seconds `scripts/configure-openinterminal.sh` waits between container checks after launching `OpenInTerminal.app`. Tests set `0`. | `0.5` |
@@ -91,14 +92,15 @@ The script prints a `==` header before each step.
 | 9    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
 | 10   | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. With `DOTFILES_SSD_DIR` it also sets `worktreesDirectory` to `<drive>/worktrees`, and `--dry-run` prints that value. |
 | 11   | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
-| 12   | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
-| 13   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, when set, `DOTFILES_PERSONAL_DIR`, `DOTFILES_SSD_DIR` and `DOTFILES_DOCKER_HOST`. |
-| 14   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
-| 15   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
-| 16   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
-| 17   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
-| 18   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers, and vendored skill names leave the skill updaters' lock files. It never passes `--rollout`: the vendored plugins (`rollout_uninstall_plugins`) go only through `just surface-rollout`, run after the per-provider loader check lists the vendored skills. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
-| 19   | `== checks`                  | Unless `--dry-run`, deletes `~/.zcompdump*`.                                                    |
+| 12   | `== Rex skill and hooks`     | Runs `rex skill setup`, which installs Rex's skill and session hooks into Claude Code, Codex and the other agents it finds. Skips with a note when Rex is not installed. |
+| 13   | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
+| 14   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, when set, `DOTFILES_PERSONAL_DIR`, `DOTFILES_SSD_DIR` and `DOTFILES_DOCKER_HOST`. |
+| 15   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
+| 16   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
+| 17   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
+| 18   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
+| 19   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers, and vendored skill names leave the skill updaters' lock files. It never passes `--rollout`: the vendored plugins (`rollout_uninstall_plugins`) go only through `just surface-rollout`, run after the per-provider loader check lists the vendored skills. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
+| 20   | `== checks`                  | Unless `--dry-run`, deletes `~/.zcompdump*`.                                                    |
 
 ## Linked files
 

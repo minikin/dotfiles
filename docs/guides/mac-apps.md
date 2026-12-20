@@ -42,13 +42,6 @@ brew install --cask tailscale-app zoom
 
 Homebrew 7 refuses to load formulae or casks from untrusted third-party taps. In `Brewfile`, `, trusted: true` marks each individual formula or cask entry as trusted (`anomalyco/tap/opencode`, `hewigovens/tap/jayjay`, `xykong/tap/flux-markdown`).
 
-When installing **Agent Caffeine** outside `Brewfile`, trust its tap first:
-
-```sh
-brew trust vinenastudio/tap
-brew install --cask vinenastudio/tap/agent-caffeine
-```
-
 ## Mac App Store (`mas`) applications
 
 `Brewfile` installs the `mas` CLI formula without `mas "..."` entries so `./install.sh --brew` never blocks on GUI App Store authentication. On a new Mac, open **App Store.app**, sign into your Apple Account, and install each needed app individually (running one command per app prevents a single lookup or purchase error from stopping the rest):
@@ -67,15 +60,6 @@ After installing **Xcode**, accept its license and run first-launch setup:
 sudo xcodebuild -license accept
 xcodebuild -runFirstLaunch
 ```
-
-## Manual-only applications
-
-This application has no Homebrew Cask or Mac App Store package and must be downloaded directly from the vendor:
-
-1. **Rex Beta** (`com.superlogical.rex`)
-   - **Source**: Sign into or request invite/beta access at `https://www.superlogical.com`.
-   - **Install**: Open the downloaded archive and drag `Rex Beta.app` into `/Applications`.
-   - **Post-install**: Launch once so the bundled server (`Contents/Helpers/Rex Server.rex/Contents/MacOS/rex`) initializes, then verify `rex` works in a terminal.
 
 ## Post-install macOS setup checklist
 

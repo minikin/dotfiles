@@ -633,7 +633,7 @@ jpush() {
 # outside a repo), with the running command appended. A workspace or git worktree also gets a
 # background tint in its where.sh colour, the same colour as its Claude Code status line, and
 # JW_WHERE=<repo>/<workspace> for the starship prompt.
-# ghostty/config turns off Ghostty's own title, which would overwrite this. JW_TINT=0: no tint.
+# A terminal that writes its own title overwrites this, so turn that off. JW_TINT=0: no tint.
 # chpwd only computes: zsh runs it in $(...) and ( ... ) too, where output would be captured,
 # and a cd inside a redirected function would lose it. precmd writes to the terminal.
 _jw_where_sh=${${(%):-%x}:A:h:h}/claude/where.sh
@@ -717,8 +717,9 @@ _jw_title_precmd() {
   _jw_title_set "${_jw_title:-${(%):-%~}}"
   [[ $want == "$_jw_tint_shown" ]] && return 0
   if [[ -n $want ]]; then
-    # Ghostty follows the macOS appearance (theme = dark:...,light:...). Without `defaults`
-    # (Linux, often reached over ssh from a Mac) there is no appearance to ask, so assume dark.
+    # Assumes the terminal follows the macOS appearance, so the tint matches its light or
+    # dark theme. Without `defaults` (Linux, often reached over ssh from a Mac) there is no
+    # appearance to ask, so assume dark.
     if (( ! $+commands[defaults] )) || [[ $(defaults read -g AppleInterfaceStyle 2>/dev/null) == Dark ]]; then
       print -rn -- $'\e]11;'"$_jw_tint_dark[want]"$'\a'
     else

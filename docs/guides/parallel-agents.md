@@ -40,7 +40,7 @@ directory. Arguments after the name and the optional `rev` go to `claude`,
 so `jwc feat/login --permission-mode plan` starts in plan mode and
 `jwc fix-retry --continue` reopens an existing workspace's last
 conversation. `jwx <name> [rev] [codex args...]` does the same with Codex,
-once the repo has a [Codex profile](../install.md#agent-skills-plugins-and-mcp-servers).
+once the repo has a [Codex profile](../install.md#agent-skills-and-plugins).
 Use `jw` alone when you want the shell without the agent. The
 output from a repo with a `.env` at the root, a `pkg/.env` and a `justfile`
 with a `setup` recipe:
@@ -69,48 +69,26 @@ Running `jw` with a name that already has a directory prints
 
 ## Three agents on one repo
 
-Open one Ghostty split per agent, each started from the main checkout:
+Open one terminal pane per agent, each started from the main checkout:
 
 ```sh
 cd ~/repos/my-service && jwc fix-retry
-# cmd+d for a split to the right, then:
 cd ~/repos/my-service && jwc add-metrics
-# cmd+shift+d for a split below, then:
 cd ~/repos/my-service && jwc bump-deps
 ```
 
-Keep the main checkout in the left split for review with `jjui`, one tab per
-repo. The full key list is in [Keybindings](../reference/keybindings.md). The
-ones that matter here:
-
-| Key | Action |
-|---|---|
-| `cmd+d`, `cmd+shift+d` | New split right, new split down |
-| `cmd+alt+h`, `j`, `k`, `l` | Move between splits |
-| `cmd+shift+enter` | Zoom the current split (toggle) |
-| `cmd+shift+e` | Equalize splits |
-| `cmd+shift+s` | Write the screen to a file and paste its path, to hand long output to an agent |
-
-`unfocused-split-opacity = 0.6` dims the splits you are not in.
-`macos-option-as-alt = left` makes left Option send Alt, which agent TUIs and
-fzf's `Alt-C` need. `scrollback-limit = 10000000` keeps 10 MB of history
-per split, about 100k lines.
+Keep the main checkout in one pane for review with `jjui`, one tab per repo.
+Each pane carries the workspace name in its tab title and a background tint
+in the workspace's colour, so they are easy to tell apart. See [tab title and
+tint](../reference/shell-commands.md#tab-title-and-tint).
 
 ## Notifications
 
-Ghostty tells you when an agent needs attention, so you can leave the splits
-unattended:
-
-- When an agent finishes or waits for input, Claude Code sends a desktop
-  notification titled with the repo and workspace, such as `my-service/fix-retry`, and rings
-  the bell. See [Claude Code](claude-code.md#notifications).
-- A bell from any split triggers a dock bounce, a marker in the tab title and
-  a border flash (`bell-features = attention,title,border`).
-- A command that runs longer than 30 seconds in an unfocused split sends a
-  notification and a bell when it finishes
-  (`notify-on-command-finish = unfocused`, `notify-on-command-finish-after = 30s`).
-
-macOS asks once whether Ghostty may send notifications. Allow it.
+When an agent finishes or waits for input, Claude Code sends a desktop
+notification titled with the repo and workspace, such as
+`my-service/fix-retry`, and rings the bell, so you can leave the panes
+unattended. See [Claude Code](claude-code.md#notifications). macOS asks once
+whether the terminal app may send notifications. Allow it.
 
 ## What a new workspace gets
 

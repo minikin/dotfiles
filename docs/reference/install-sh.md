@@ -39,6 +39,7 @@ without changing anything.
 | `DOTFILES_PERSONAL_KEY`   | Signing key for repos inside `DOTFILES_PERSONAL_DIR`. | The main key applies there too.   |
 | `DOTFILES_OS` | Operating system the script acts for, compared against `darwin*`. The tests set it to run the Linux path on a Mac. | `$OSTYPE` |
 | `DOTFILES_ACTIVATE_SETTINGS` | Program `--shottr` runs with `-u` to apply the shortcut change. The tests point it at a fake. | `/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings` |
+| `DOTFILES_REX_BIN` | The `rex` CLI that runs `rex skill setup`. Empty skips the step, which `fake_home` sets in tests. | `rex` on `PATH`, else the CLI in `~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/` |
 | `DOTFILES_OPENINTERMINAL_APP` | Path to `OpenInTerminal.app`. Empty skips the OpenInTerminal step, which `fake_home` sets in tests. | `/Applications/OpenInTerminal.app` |
 | `DOTFILES_LSREGISTER` | Path to macOS `lsregister` used by `scripts/configure-openinterminal.sh`. Empty in tests skips LaunchServices registration. | `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister` |
 | `DOTFILES_OIT_POLL_SLEEP` | Seconds `scripts/configure-openinterminal.sh` waits between container checks after launching `OpenInTerminal.app`. Tests set `0`. | `0.5` |
@@ -80,7 +81,7 @@ The script prints a `==` header before each step.
 | Step | Header                       | What it does                                                                                     |
 | ---- | ---------------------------- | ------------------------------------------------------------------------------------------------ |
 | 0    | `== brew bundle`             | Only with `--brew` or `--all`: installs everything in the `Brewfile`, then runs `rustup default stable` when Homebrew's rustup has no default toolchain. |
-| 1    | `== symlinks`                | Links each repo file below into `$HOME`, then moves Ghostty's macOS config aside.               |
+| 1    | `== symlinks`                | Links each repo file below into `$HOME`, and removes the link an older run made to the retired `ghostty/config`.                                                        |
 | 2    | `== .zprofile`               | Appends `zsh/zprofile.snippet` to `~/.zprofile` if the mise shims line is missing, and the keg-only rustup `PATH` line if an older snippet has none. |
 | 3    | `== .zshenv`                 | Appends `zsh/zshenv.snippet` and the `ssd.zsh` source line to `~/.zshenv`, each only if its marker line is missing. |
 | 4    | `== external SSD`            | With `DOTFILES_SSD_DIR` mounted: creates `worktrees` and `cargo-home` on the drive and links `cargo-home/config.toml` and `cargo-home/credentials.toml` to their `~/.cargo` copies when the drive has none, since cargo reads its user config and registry tokens only from `CARGO_HOME`. The drive counts as mounted when its `stat` device differs from that of `$HOME`, so a folder left at the mount path on the internal disk does not, and a subfolder of the drive does. Warns when it is not mounted, prints `skip` without it. |
@@ -91,20 +92,20 @@ The script prints a `==` header before each step.
 | 9    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
 | 10   | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. With `DOTFILES_SSD_DIR` it also sets `worktreesDirectory` to `<drive>/worktrees`, and `--dry-run` prints that value. |
 | 11   | `== Rex orchestrator skill for agy` | Links `~/.gemini/config/skills/rex-orchestrator` to the directory `~/.claude/skills/rex-orchestrator` resolves to, and prints a `note` for old agy rule files. |
-| 12   | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
-| 13   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, when set, `DOTFILES_PERSONAL_DIR`, `DOTFILES_SSD_DIR` and `DOTFILES_DOCKER_HOST`. |
-| 14   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
-| 15   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
-| 16   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
-| 17   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
-| 18   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers, and vendored skill names leave the skill updaters' lock files. It never passes `--rollout`: the vendored plugins (`rollout_uninstall_plugins`) go only through `just surface-rollout`, run after the per-provider loader check lists the vendored skills. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
-| 19   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
+| 12   | `== Rex skill and hooks`     | Runs `rex skill setup`, which installs Rex's skill and session hooks into Claude Code, Codex and the other agents it finds. Skips with a note when Rex is not installed. |
+| 13   | `== identity`                | Writes `~/.config/jj/conf.d/identity.toml` and the matching git config, if the file is missing. |
+| 14   | `== machine settings`        | Writes `~/.config/dotfiles/config` with `DOTFILES_DIR` and, when set, `DOTFILES_PERSONAL_DIR`, `DOTFILES_SSD_DIR` and `DOTFILES_DOCKER_HOST`. |
+| 15   | `== git identity`            | Copies the main `user.name` and `user.email` into global git config if git has no email.        |
+| 16   | `== OpenInTerminal (Finder context menu)` | Only on macOS when `/Applications/OpenInTerminal.app` exists: runs `scripts/configure-openinterminal.sh`. |
+| 17   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
+| 18   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
+| 19   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers, and vendored skill names leave the skill updaters' lock files. It never passes `--rollout`: the vendored plugins (`rollout_uninstall_plugins`) go only through `just surface-rollout`, run after the per-provider loader check lists the vendored skills. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
+| 20   | `== checks`                  | Unless `--dry-run`, deletes `~/.zcompdump*`.                                                    |
 
 ## Linked files
 
 | Repo file                | Link created                          |
 | ------------------------ | ------------------------------------- |
-| `ghostty/config`         | `~/.config/ghostty/config`            |
 | `zsh/zshrc`              | `~/.zshrc`                            |
 | `zsh/jj.zsh`             | `~/.config/zsh/jj.zsh`                |
 | `zsh/sign.zsh`           | `~/.config/zsh/sign.zsh`              |
@@ -164,11 +165,6 @@ recorded target, or moves the folder back.
 If `~/.local/bin/gh` is already a regular executable that is not this wrapper
 (such as a standalone `gh` binary), `install.sh` skips it with a warning
 instead of moving it aside.
-
-After the links, if
-`~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` exists,
-it is moved to `config.ghostty.bak-<stamp>`. Ghostty reads that file after
-`~/.config/ghostty/config`, so any copy of it overrides the linked config.
 
 `just drift` reads the same `link` lines and the `scripts/skill-links.sh` list, and reports each destination as
 `linked`, `elsewhere` (a symlink that does not resolve to the repo file,
@@ -551,10 +547,11 @@ by default) exists. It invokes `scripts/configure-openinterminal.sh`, which:
    `~/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension/generalScript.scpt`
    is missing, waiting up to 5 seconds so `OpenInTerminal.app` finishes
    `firstSetup()` and writes its `.scpt` helpers before defaults are written.
-3. Writes the 9 `group.wang.jianing.app.OpenInTerminal` preferences listed
+3. Writes the 8 `group.wang.jianing.app.OpenInTerminal` preferences listed
    below in order via `defaults -container group.wang.jianing.app.OpenInTerminal`,
    with `FirstSetup = true` last so an interrupted write never marks setup
-   complete. If any write fails (for example when macOS TCC blocks container
+   complete. It writes no `DefaultTerminal`, so an existing value is left as
+   it is and a fresh install keeps OpenInTerminal's own default. If any write fails (for example when macOS TCC blocks container
    writes from a non-interactive shell), it prints a
    `skip OpenInTerminal defaults:` message and continues.
 4. Registers the `FinderSync` extension and requests enabling it with
@@ -564,7 +561,6 @@ by default) exists. It invokes `scripts/configure-openinterminal.sh`, which:
 
 | Key | Value |
 | --- | --- |
-| `DefaultTerminal` | `Ghostty` |
 | `DefaultEditor` | `Zed` |
 | `HideContextMenuItems` | `false` |
 | `ContextMenuUseSubmenu` | `false` |
@@ -607,7 +603,6 @@ The script never deletes a backup.
 | What                                   | Backed up when                         |
 | -------------------------------------- | -------------------------------------- |
 | A link destination                     | It exists and does not resolve to the repo file. |
-| `config.ghostty` under Application Support | It exists.                          |
 | `~/.claude/settings.json`              | It exists and the merge changes it.    |
 | `~/.t3/userdata/themes/*.json`         | A symlink, directory, or file with older content exists. |
 | `~/.t3/userdata/settings.json`         | It exists and the `defaultTheme` update changes it. |
@@ -635,18 +630,11 @@ The script runs under `set -euo pipefail`.
 | `2`  | The second identity's folder is neither absolute nor starts with `~`.       |
 | non-zero | Any other failing command, for example `mkdir`, `mv` or `ln`.           |
 
-A failing `ghostty +validate-config` prints Ghostty's errors and leaves out
-the `ok   ghostty config valid` line, but does not stop the script. The check
-runs only when `ghostty` is on `PATH` or
-`/Applications/Ghostty.app/Contents/MacOS/ghostty` exists, and never under
-`--dry-run`.
-
 ## Idempotency
 
 | Step                 | Check that makes a second run a no-op                                  |
 | -------------------- | ---------------------------------------------------------------------- |
 | Links                | `dest -ef src`: already linked, prints `ok`.                           |
-| `config.ghostty`     | Moved on the first run, so it no longer exists.                        |
 | `~/.zprofile`        | `grep` for `mise activate zsh --shims`.                                |
 | `~/.zshenv`          | `grep` for `dotfiles: PATH for non-interactive ssh logins`.            |
 | Claude settings      | `jq` equality of the merged result and the current file.               |

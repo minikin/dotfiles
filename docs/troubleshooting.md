@@ -38,15 +38,6 @@ prunes git's worktree entry and creates the workspace afresh. To drop it for
 good, run `jj workspace forget <name>` and then `git worktree prune` in the
 main checkout.
 
-**Ghostty ignores a config change.** Run `ghostty +validate-config` first: it
-prints nothing when the file is valid. Then check that
-`~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` does
-not exist. Ghostty on macOS reads that file after
-`~/.config/ghostty/config`, so even an empty copy overrides the repo's
-settings. `install.sh` moves it aside when it finds one, so rerun it or
-rename the file yourself. Reload with `cmd+shift+,`. A few settings, such as
-`macos-option-as-alt`, apply only to new windows.
-
 **zsh takes long to start.** Measure it, and aim for about 150 ms or less:
 
 ```bash
@@ -57,7 +48,7 @@ zsh -i -x -c exit 2>&1 | tail -40      # trace startup to find the slow line
 ```
 
 `zsh/zshrc` hardcodes `HOMEBREW_PREFIX` rather than run `brew --prefix` in
-every new split: `/opt/homebrew` on macOS, `/home/linuxbrew/.linuxbrew`
+every new pane: `/opt/homebrew` on macOS, `/home/linuxbrew/.linuxbrew`
 elsewhere. On an Intel Mac, or a Linuxbrew in another prefix, that path is
 wrong, and every Homebrew tool goes missing.
 
@@ -102,8 +93,8 @@ repo and its content has changed:
 
 ```console
 $ just drift
-linked       ~/.config/ghostty/config
 linked       ~/.zshrc
+linked       ~/.config/zsh/jj.zsh
 DIFFERS      ~/.claude/statusline.sh
 ```
 

@@ -10,12 +10,11 @@ Install status tags:
 - `MAS`: Mac App Store app (`mas install <id>` after signing into the App Store app).
 - `Manual`: direct vendor download with no Homebrew Cask or Mac App Store package.
 
-## Actively used apps (37)
+## Actively used apps (33)
 
 | App | Bundle ID | Status | Install command or source | Setup notes |
 |---|---|---|---|---|
 | **1Password** | `com.1password.1password` | `Brewfile` | `cask "1password"` (`https://1password.com/`) | Sign into account and enable SSH Agent under Settings, Developer to provide `/Applications/1Password.app/Contents/MacOS/op-ssh-sign` for `install.sh`. |
-| **Agent Caffeine** | `com.caffeinagent.app` | `Tap cask` | `brew trust vinenastudio/tap && brew install --cask vinenastudio/tap/agent-caffeine` (`https://caffeinagent.com`) | Paid license after 7-day trial, updates via Sparkle. Open Settings, Agents, Set up for agents and run `agent-caffeine mcp` (bundles `~/.local/bin/agent-caffeine`). |
 | **Antigravity** | `com.google.antigravity` | `Brewfile` | `cask "antigravity"` (`https://antigravity.google/product/antigravity-2`) | Sign into Google account. Installs CLI at `~/.local/bin/agy`. |
 | **Antinote** | `com.chabomakers.Antinote` | `Brew cask` | `brew install --cask antinote` (`https://antinote.io/`) | Paid license or trial activation, Sparkle updates. |
 | **AppCleaner** | `net.freemacsoft.AppCleaner` | `Brew cask` | `brew install --cask appcleaner` (`https://freemacsoft.net/appcleaner/`) | Freeware, no account needed. |
@@ -23,24 +22,21 @@ Install status tags:
 | **Claude** | `com.anthropic.claudefordesktop` | `Brewfile` | `cask "claude"` (`https://claude.com/download`) | Sign into Claude account. |
 | **CleanShot X** | `pl.maketheweb.cleanshotx` | `Brewfile` | `cask "cleanshot"` (`https://cleanshot.com/`) | Paid license key, grant Screen Recording and Accessibility permissions. |
 | **Clop** | `com.lowtechguys.Clop` | `Brewfile` | `cask "clop"` (`https://lowtechguys.com/clop/`) | Optional Pro license, grant Accessibility and Automation permissions, links `~/.local/bin/clop`. |
-| **DataGrip** | `com.jetbrains.datagrip` | `Brewfile` | `cask "datagrip"` (`https://www.jetbrains.com/datagrip/`) | Sign into JetBrains account or license. |
 | **FluxMarkdown** | `com.xykong.Markdown` | `Brewfile` | `cask "xykong/tap/flux-markdown"` (`https://github.com/xykong/flux-markdown/releases`) | Enable QuickLook preview extension. If previews break, run Help, Repair Quick Look. |
 | **Gemini** | `com.google.GeminiMacOS` | `Brewfile` | `cask "google-gemini"` (`https://gemini.google/`) | Sign into Google account. |
-| **Ghostty** | `com.mitchellh.ghostty` | `Brewfile` | `cask "ghostty"` (`https://ghostty.org/`) | Grant Accessibility permission for the global `` Cmd+` `` quick terminal. |
 | **GitHub Desktop** | `com.github.GitHubClient` | `Brewfile` | `cask "github"` (`https://desktop.github.com/`) | Sign into GitHub account, optional CLI `/usr/local/bin/github`. |
 | **Goodnotes** | `com.goodnotesapp.x` | `MAS` | `mas install 1444383602` (`https://apps.apple.com/app/id1444383602`) | Requires Apple Account in App Store, sign into Goodnotes for iCloud and license sync. |
 | **Google Chrome** | `com.google.Chrome` | `Brew cask` | `brew install --cask google-chrome` (`https://www.google.com/chrome/`) | Sign into Chrome profiles and sync extensions. |
 | **Grammarly Desktop** | `com.grammarly.ProjectLlama` | `Brew cask` | `brew install --cask grammarly-desktop` (`https://www.grammarly.com/desktop`) | Sign into Grammarly account and grant Accessibility permission. |
 | **ImageOptim** | `net.pornel.ImageOptim` | `Brew cask` | `brew install --cask imageoptim` (`https://imageoptim.com/mac`) | Freeware, no account needed. |
 | **JayJay** | `dev.hewig.jayjay` | `Brewfile` | `cask "hewigovens/tap/jayjay"` (`https://github.com/hewigovens/jayjay/releases`) | Requires `jj` formula, installs `jayjay` CLI. |
-| **Kaleidoscope** | `app.kaleidoscope.v4` | `Brewfile` | `cask "kaleidoscope"` (`https://kaleidoscope.app/`) | Paid license, install `ksdiff` CLI integration to `/usr/local/bin/ksdiff`. |
 | **Mole** | `com.tw93.MoleApp` | `Brew cask` | `brew install --cask mole-app` (`https://mole.fit/`) | Grant Full Disk Access if deep cleaning is used. |
-| **OpenInTerminal** | `wang.jianing.app.OpenInTerminal` | `Brewfile` | `cask "openinterminal"` (`https://github.com/Ji4n1ng/OpenInTerminal`) | Configured by `install.sh` and `dotfiles-update` to place Zed on the top level of Finder's context menu. Click Allow if Ghostty prompts for App Group access, and toggle on under System Settings, General, Login Items and Extensions (Finder or File Providers). |
+| **OpenInTerminal** | `wang.jianing.app.OpenInTerminal` | `Brewfile` | `cask "openinterminal"` (`https://github.com/Ji4n1ng/OpenInTerminal`) | Configured by `install.sh` and `dotfiles-update` to place Zed on the top level of Finder's context menu. Click Allow if your terminal prompts for App Group access, and toggle on under System Settings, General, Login Items and Extensions (Finder or File Providers). |
 | **OrbStack** | `dev.kdrag0n.MacVirt` | `Brewfile` | `cask "orbstack"` (`https://orbstack.dev/`) | Launch once to start daemon and link `/usr/local/bin/{docker,orb,orbctl,kubectl}` for `infra up`. |
 | **Pages Creator Studio** | `com.apple.Pages` | `MAS` | `mas install 361309726` (`https://apps.apple.com/app/id361309726`) | Requires Apple Account in App Store. |
 | **Pixelmator Pro** | `com.pixelmatorteam.pixelmator.x` | `MAS` | `mas install 1289583905` (`https://apps.apple.com/app/id1289583905`) | Paid legacy App Store purchase under Apple Account. |
 | **Proxyman** | `com.proxyman.NSProxy` | `Brewfile` | `cask "proxyman"` (`https://proxyman.com/`) | Optional paid license, install privileged helper and trust Proxyman Root CA for HTTPS inspection. |
-| **Rex Beta** | `com.superlogical.rex` | `Manual` | `https://www.superlogical.com` (vendor invite/beta portal) | Drag `Rex Beta.app` into `/Applications`. Self-hosts local Rex server (`Contents/Helpers/Rex Server.rex/Contents/MacOS/rex`). |
+| **Rex** | `com.superlogical.rex` | `Brewfile` | `cask "rex-app"` (`https://www.superlogical.com/rex`) | The main terminal. `install.sh` runs `rex skill setup` to give Claude Code, Codex and OpenCode Rex's skill and hooks. |
 | **Shottr** | `cc.ffitch.shottr` | `Brewfile` | `cask "shottr"` (`https://shottr.cc/`) | Run `./install.sh --shottr`, assign `⇧⌘3`/`4`/`5` in Preferences, Hotkeys, enable Launch at login, grant Screen Recording, enter license if licensed. |
 | **Slack** | `com.tinyspeck.slackmacgap` | `Brew cask` | `brew install --cask slack` (`https://slack.com/`) | Sign into Slack workspaces, grant Screen Recording and Microphone for huddles. |
 | **Spokenly** | `app.spokenly` | `Brewfile` | `cask "spokenly"` (`https://spokenly.app/`) | Grant Microphone and Accessibility permissions, configure dictation hotkey and model, CLI at `/usr/local/bin/spokenly`. |
@@ -59,7 +55,6 @@ Install status tags:
 | **Android Studio** | `com.google.android.studio` | `Brew cask` | `brew install --cask android-studio` (`https://developer.android.com/studio/`) | Complete SDK and emulator first-run wizard for mobile/Flutter projects. |
 | **DeskPad** | `com.stengo.DeskPad` | `Brew cask` | `brew install --cask deskpad` (`https://github.com/Stengo/DeskPad`) | Virtual display utility for screen sharing, grant Screen Recording if prompted. |
 | **Hyperkey** | `com.knollsoft.Hyperkey` | `Brew cask` | `brew install --cask hyperkey` (`https://hyperkey.app/`) | Grant Accessibility permission and enable Launch at login. |
-| **Redis Insight** | `org.RedisLabs.RedisInsight-V2` | `Brewfile` | `cask "redis-insight"` (`https://redis.io/insight/`) | Point at local `redis://localhost:6379` from `infra up`. |
 | **SnippetsLab** | `com.renfei.SnippetsLab` | `MAS` | `mas install 1006087419` (`https://apps.apple.com/app/id1006087419`) | Requires Apple Account in App Store, enable iCloud sync if used. |
 | **xScope** | `com.iconfactory.xScope` | `Brew cask` | `brew install --cask xscope` (`https://xscopeapp.com/`) | Enter paid license and grant Screen Recording permission. |
 
@@ -74,14 +69,6 @@ Install status tags:
 | **Pages Creator Studio** | `361309726` | `https://apps.apple.com/app/id361309726` | Optional iCloud Drive sync. |
 | **Pixelmator Pro** | `1289583905` | `https://apps.apple.com/app/id1289583905` | Legacy paid MAS purchase (`1289583905`) rather than the Creator Studio edition (`6746662575`). |
 | **SnippetsLab** | `1006087419` | `https://apps.apple.com/app/id1006087419` | Optional iCloud sync. |
-
-## Manual-install applications (1)
-
-This application has no Homebrew Cask or Mac App Store package and requires a direct vendor download (detailed steps in [Installing macOS apps](../guides/mac-apps.md#manual-only-applications)):
-
-| App | Bundle ID | Source | Install artifact |
-|---|---|---|---|
-| **Rex Beta** | `com.superlogical.rex` | `https://www.superlogical.com` (invite/beta portal) | Drag `Rex Beta.app` into `/Applications`. |
 
 ## Omitted categories
 

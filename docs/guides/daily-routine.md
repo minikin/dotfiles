@@ -17,8 +17,8 @@ The examples use a repo at `~/repos/my-service`.
   directory, the jj workspace and the bookmark `jpush` pushes, so name it
   like a branch: `feat/export-csv` becomes `feat-export-csv`.
 - **The main checkout is for you.** Start agents from it, review in it,
-  never run an agent in it. One Ghostty tab per repo, the main checkout in
-  the left split, one split per agent (`cmd+d` right, `cmd+shift+d` down).
+  never run an agent in it. One terminal tab per repo, the main checkout in
+  one pane, one pane per agent.
 - **Tasks that touch different code run well in parallel.** Two agents in
   the same file both finish, but the second one to merge gets a conflict.
 - **Two or three agents per repo** is what you can still review.
@@ -224,19 +224,16 @@ workspace without running setup and picks up the last conversation there.
 
 ### While agents work
 
-You do not have to watch the splits. When an agent finishes or waits for
+You do not have to watch the panes. When an agent finishes or waits for
 input, Claude Code sends a macOS notification titled with its workspace name
-and rings the bell, which marks the tab, and a command over 30 seconds
-in an unfocused split notifies when it ends. The status line in each agent
-shows its workspace, change and description.
+and rings the bell. The status line in each agent shows its workspace, change
+and description.
 
 Leave the files in an agent's workspace to the agent. Tell it what to change
 instead. All agents share the local infra from `infra up`. `jwc` starts
 each agent with `JW_NAME` set to its workspace name, so an app or test that
 creates Kafka topics or Redis keys can prefix them with `$JW_NAME`, and two
 agents running the same tests do not read each other's messages.
-`cmd+shift+s` writes the screen to a file and pastes its path, to hand long
-output from one split to another agent.
 
 After a merge, run `jsync` for the agents that are still running, as in
 the morning, so their conflicts show up now and not at their own merge. Pick

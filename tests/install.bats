@@ -1155,6 +1155,21 @@ EOF
   [[ $output != *"note OpenInTerminal Finder extension is off:"* ]] || false
 }
 
+@test "install: runs rex skill setup, prints it on --dry-run, and skips without rex" {
+  printf '#!/bin/sh\necho "rex $*" >> "%s"\n' "$BATS_TEST_TMPDIR/rex-calls" > "$BATS_TEST_TMPDIR/rex"
+  chmod +x "$BATS_TEST_TMPDIR/rex"
+  DOTFILES_REX_BIN="$BATS_TEST_TMPDIR/rex" run_install --dry-run
+  [ "$status" -eq 0 ]
+  [[ $output == *"+ rex skill setup"* ]] || false
+  [ ! -e "$BATS_TEST_TMPDIR/rex-calls" ]
+  DOTFILES_REX_BIN="$BATS_TEST_TMPDIR/rex" run_install
+  [ "$status" -eq 0 ]
+  grep -qx 'rex skill setup' "$BATS_TEST_TMPDIR/rex-calls"
+  run_install
+  [ "$status" -eq 0 ]
+  [[ $output == *"skip rex not found"* ]] || false
+}
+
 @test "install: OpenInTerminal respects --dry-run and skips on Linux" {
   fake_openinterminal_tools
   DOTFILES_OS=darwin24 run_install --dry-run

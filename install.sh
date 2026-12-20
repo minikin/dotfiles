@@ -737,6 +737,17 @@ for old in "$HOME/Desktop/antigravity-instructions.md" "$HOME/.gemini/SUBSCRIPTI
   [[ -e $old ]] && echo "note $old is no longer loaded by agy. Remove it once agy quotes the shared rules marker (docs/guides/agent-rules.md)."
 done
 
+echo "== Rex skill and hooks (rex skill setup)"
+# rex is on PATH only inside Rex, so fall back to the CLI the Rex server keeps in Application Support.
+REX_BIN=${DOTFILES_REX_BIN-$(command -v rex || echo "$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex")}
+if [[ -z $REX_BIN || ! -x $REX_BIN ]]; then
+  echo "skip rex not found: open Rex once, then re-run install.sh"
+elif (( DRY )); then
+  echo "+ rex skill setup"
+else
+  "$REX_BIN" skill setup || echo "warn rex skill setup failed: run it by hand" >&2
+fi
+
 echo "== identity (local only: ~/.config/jj/conf.d/identity.toml — never in this repo)"
 IDENTITY=$HOME/.config/jj/conf.d/identity.toml
 NAME='' EMAIL=''

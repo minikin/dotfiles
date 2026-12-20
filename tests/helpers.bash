@@ -37,6 +37,7 @@ fake_home() {
   # install.sh, dotfiles-update and configure-openinterminal.sh read these. Empty disables host
   # OpenInTerminal setup in tests.
   export DOTFILES_OPENINTERMINAL_APP=""
+  export DOTFILES_REX_BIN=""
   export DOTFILES_LSREGISTER=""
   export DOTFILES_OIT_POLL_SLEEP=0
   # The agy guard and agent-preflight react to these. A test that needs one sets a fake value.

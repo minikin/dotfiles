@@ -1,10 +1,10 @@
 # On Linux, install.sh --brew drops every cask and every line tagged "# macos-only".
 
 # Terminal
+cask "rex-app"             # the main terminal. install.sh runs `rex skill setup` for the agents
 cask "font-jetbrains-mono-nerd-font"
 brew "bash"
 brew "tmux"
-brew "nushell"
 brew "btop"
 brew "terminal-notifier"  # macos-only
 
@@ -22,7 +22,6 @@ brew "navi"               # Ctrl-G: saved workflows from navi/*.cheat
 brew "jq"
 brew "ripgrep"
 brew "atuin"
-brew "carapace"
 brew "coreutils"
 brew "fd"
 brew "flock"
@@ -53,7 +52,6 @@ brew "just"
 brew "uv"
 brew "prek"
 brew "sccache"
-brew "pyenv"
 brew "rbenv"
 brew "ruff"
 brew "watchman"

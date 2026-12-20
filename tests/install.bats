@@ -308,14 +308,14 @@ JSON
 
 @test "install: parent dir already linked into the repo is left alone" {
   mkdir -p "$HOME/.config"
-  ln -s "$DOTFILES/ghostty" "$HOME/.config/ghostty"
+  ln -s "$DOTFILES/mise" "$HOME/.config/mise"
   run_install
   [ "$status" -eq 0 ]
-  [ -L "$HOME/.config/ghostty" ]
-  [ -f "$DOTFILES/ghostty/config" ]
-  [ ! -L "$DOTFILES/ghostty/config" ]
-  [ -z "$(find "$DOTFILES/ghostty" -name '*.bak-*')" ]
-  [[ $HOME/.config/ghostty/config -ef $DOTFILES/ghostty/config ]] || false
+  [ -L "$HOME/.config/mise" ]
+  [ -f "$DOTFILES/mise/config.toml" ]
+  [ ! -L "$DOTFILES/mise/config.toml" ]
+  [ -z "$(find "$DOTFILES/mise" -name '*.bak-*')" ]
+  [[ $HOME/.config/mise/config.toml -ef $DOTFILES/mise/config.toml ]] || false
 }
 
 @test "install: non-interactive identity from DOTFILES_* env vars" {
@@ -1103,7 +1103,6 @@ EOF
   grep -qx "lsregister -f $DOTFILES_OPENINTERMINAL_APP" "$BATS_TEST_TMPDIR/oit-calls"
   grep -qx "open -g -j -a $DOTFILES_OPENINTERMINAL_APP" "$BATS_TEST_TMPDIR/oit-calls"
   for key_check in \
-    "DefaultTerminal -string Ghostty" \
     "DefaultEditor -string Zed" \
     "HideContextMenuItems -bool false" \
     "ContextMenuUseSubmenu -bool false" \
@@ -1118,6 +1117,8 @@ EOF
   local last_default
   last_default=$(grep '^defaults ' "$BATS_TEST_TMPDIR/oit-calls" | tail -1)
   [ "$last_default" = "defaults -container group.wang.jianing.app.OpenInTerminal write group.wang.jianing.app.OpenInTerminal FirstSetup -bool true" ]
+  # DefaultTerminal is left as it is.
+  ! grep -q 'DefaultTerminal' "$BATS_TEST_TMPDIR/oit-calls" || false
   grep -qx "pluginkit -a $DOTFILES_OPENINTERMINAL_APP/Contents/PlugIns/OpenInTerminalFinderExtension.appex" "$BATS_TEST_TMPDIR/oit-calls"
   grep -qx "pluginkit -e use -i wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension" "$BATS_TEST_TMPDIR/oit-calls"
 

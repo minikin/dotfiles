@@ -1,7 +1,6 @@
 # On Linux, install.sh --brew drops every cask and every line tagged "# macos-only".
 
 # Terminal
-cask "ghostty"
 cask "font-jetbrains-mono-nerd-font"
 brew "bash"
 brew "tmux"

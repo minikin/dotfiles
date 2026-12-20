@@ -234,7 +234,6 @@ if (( BREW )); then
 fi
 
 echo "== symlinks"
-link ghostty/config           "$HOME/.config/ghostty/config"
 link zsh/zshrc                "$HOME/.zshrc"
 link zsh/jj.zsh               "$HOME/.config/zsh/jj.zsh"
 link zsh/sign.zsh             "$HOME/.config/zsh/sign.zsh"
@@ -274,11 +273,6 @@ link bin/gh                   "$HOME/.local/bin/gh"
 # Fleet signer for M5-PRO (launchd agent, Keychain). Unused elsewhere. Its own name keeps it from
 # replacing another host's ssh-sign-keychain.
 link bin/ssh-sign-fleet       "$HOME/.config/git/ssh-sign-fleet"
-
-# Ghostty on macOS also reads this file *after* ~/.config/ghostty/config; an empty or stale
-# copy silently overrides settings, so move it aside.
-GHOSTTY_MAC="$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty"
-[[ -f $GHOSTTY_MAC ]] && run mv "$GHOSTTY_MAC" "$GHOSTTY_MAC.bak-$STAMP"
 
 echo "== .zprofile (append mise shims line if missing)"
 if ! grep -qs 'mise activate zsh --shims' "$HOME/.zprofile"; then
@@ -964,9 +958,5 @@ else
 fi
 
 echo "== checks"
-if command -v ghostty >/dev/null || [[ -x /Applications/Ghostty.app/Contents/MacOS/ghostty ]]; then
-  G=$(command -v ghostty || echo /Applications/Ghostty.app/Contents/MacOS/ghostty)
-  (( DRY )) || { "$G" +validate-config && echo "ok   ghostty config valid"; }
-fi
 (( DRY )) || rm -f "$HOME"/.zcompdump* 2>/dev/null || true   # pick up new completions on next shell
 echo "done — open a new terminal tab (or: exec zsh)"

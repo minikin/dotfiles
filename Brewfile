@@ -5,7 +5,6 @@ cask "ghostty"
 cask "font-jetbrains-mono-nerd-font"
 brew "bash"
 brew "tmux"
-brew "zellij"
 brew "nushell"
 brew "btop"
 brew "terminal-notifier"  # macos-only
@@ -45,7 +44,6 @@ brew "git-delta"
 brew "gh"                 # GitHub CLI: gh pr create for pushed workspaces
 tap "hewigovens/tap"
 cask "hewigovens/tap/jayjay", trusted: true
-cask "kaleidoscope"
 cask "github"
 
 # Tooling
@@ -76,7 +74,6 @@ cask "xykong/tap/flux-markdown", trusted: true
 cask "zed"
 cask "openinterminal"
 cask "proxyman"
-cask "datagrip"
 cask "spokenly"
 
 # AI
@@ -98,7 +95,6 @@ brew "herdr"
 brew "libpq"              # Postgres client tools (keg-only: add $(brew --prefix libpq)/bin to PATH for psql)
 brew "redis"              # redis-cli (server runs in Docker)
 brew "kcat"               # Kafka produce/consume/metadata
-cask "redis-insight"
 brew "mkcert"
 brew "pinentry-mac"       # macos-only
 

@@ -70,7 +70,7 @@ Follow these steps in order on a fresh Mac:
 5. Install optional desktop casks, `.pkg` casks, Mac App Store (`mas`) apps
    and manual-only apps, then complete macOS permissions using
    [Installing macOS apps](guides/mac-apps.md).
-6. Run the commands in [Verify](#verify), restart Ghostty and Claude Code, and
+6. Run the commands in [Verify](#verify), restart your terminal and Claude Code, and
    add your public SSH key(s) on GitHub as **Signing keys**.
 
 ## By hand
@@ -88,7 +88,7 @@ exec zsh
 ```
 
 `--all` runs `brew bundle` first, which installs everything in the `Brewfile`:
-Ghostty and the JetBrains Mono Nerd Font, terminal and shell tools (`bash`,
+the JetBrains Mono Nerd Font, terminal and shell tools (`bash`,
 `tmux`, `atuin`, `ripgrep`, `fd`, `delta`, `difftastic`), jj and
 `jjui`, mise, just, `uv`, `pyenv`, `rbenv`, `ruff`, AI tools (`claude-code`,
 `codex`, `opencode`, `ollama`, desktop apps), `mosh` and `herdr`
@@ -104,10 +104,10 @@ and [Applications](reference/applications.md) for `.pkg` casks, Mac App Store
 `--dry-run` prints every command `install.sh` would run, prefixed with `+`,
 and a link that is already in place as `ok`. Read the `mv` lines: those are
 the files it would back up. Then run it for real. In order, it symlinks the
-configs into `$HOME`, moves the macOS Ghostty config aside, appends the mise
+configs into `$HOME`, appends the mise
 line to `~/.zprofile` and the ssh `PATH` to `~/.zshenv`, merges the Claude Code settings and the agy hook, links the Rex orchestrator skill for agy, writes your identity,
-writes the machine settings file `~/.config/dotfiles/config`, mirrors the
-identity into git, and validates the Ghostty config.
+writes the machine settings file `~/.config/dotfiles/config`, and mirrors the
+identity into git.
 [install.sh](reference/install-sh.md) describes each step.
 
 `--all` also turns off the macOS screenshot shortcuts so you can assign
@@ -255,9 +255,6 @@ Anything `install.sh` would replace is renamed to
 
 - each of the 16 link targets that exists and is not already a link into the
   repo, such as `~/.zshrc` or `~/.config/jj/config.toml`
-- `~/Library/Application Support/com.mitchellh.ghostty/config.ghostty`,
-  which Ghostty reads after `~/.config/ghostty/config` and which would
-  override it
 - `~/.claude/settings.json`, copied before the merge, and only when the
   merge changes it
 
@@ -268,8 +265,6 @@ Anything `install.sh` would replace is renamed to
 
 ```bash
 exec zsh
-ghostty +validate-config
-ghostty +list-fonts | grep 'JetBrainsMono Nerd Font Mono'
 /usr/bin/time zsh -i -c exit
 type jw jwc jwx jreview jws jwst jwl jwrm jsync jpush jland jnext sign-as infra reload navi-trust navi-untrust z zi
 (cd ~ && jj config get user.email)
@@ -277,18 +272,15 @@ git config --global user.email
 echo '{"workspace":{"current_dir":"'$PWD'"},"model":{"display_name":"test"}}' | ~/.claude/statusline.sh
 ```
 
-`ghostty +validate-config` prints nothing when the config is valid. Shell
-startup should take about 150 ms or less. Both emails should be the main
+Shell startup should take about 150 ms or less. Both emails should be the main
 email you entered (jj runs from `~` because inside the second identity's
 folder it shows that identity), unless git already had one, which `install.sh`
 leaves alone. The status line should print the directory, the change and
 `test`, separated by `·`. `just doctor` from the checkout then reports the
 links, the agent checks and missing Homebrew packages in one run.
 
-Then restart Ghostty and Claude Code, and add your public keys on GitHub as
-**Signing keys** so your commits show as verified. The global `` cmd+` ``
-quick terminal needs Accessibility permission for Ghostty, under System
-Settings, Privacy and Security.
+Then restart your terminal and Claude Code, and add your public keys on GitHub
+as **Signing keys** so your commits show as verified.
 
 ## Uninstall
 
@@ -296,7 +288,7 @@ There is no uninstall script. Remove the symlinks and move the backups back:
 
 ```bash
 cd ~
-for f in .zshrc .config/ghostty/config .config/zsh/jj.zsh .config/zsh/sign.zsh \
+for f in .zshrc .config/zsh/jj.zsh .config/zsh/sign.zsh \
          .config/zsh/infra.zsh .config/zsh/navi.zsh .config/zsh/reload.zsh \
          .local/share/navi/cheats/dotfiles \
          .config/devinfra/compose.yaml .config/starship.toml \

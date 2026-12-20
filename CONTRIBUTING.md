@@ -183,14 +183,14 @@ The repo is colocated jj and git. Use jj for every write: no `git commit`,
 ```sh
 jj st
 jj diff --git
-jj commit -m "feat(ghostty): bump font size"
+jj commit -m "feat(zsh): add a workspace alias"
 ```
 
 Messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
 `<type>(<scope>): <summary>`, with the summary in the imperative and in
 lower case. The type is one of `feat`, `fix`, `docs`, `test`, `ci`,
 `refactor`, `chore` or `perf`. The scope is the area the change touches:
-`ghostty`, `zsh`, `jj`, `install`, `infra`, `claude`, `agents`, `agy`,
+`zsh`, `jj`, `install`, `infra`, `claude`, `agents`, `agy`,
 `codex`, `navi`, `mise`, `starship`, `scripts` or `just` (`scripts` and `install` cover `bin/` tools: `agent-preflight`, `dotfiles-update`, `devvm`, `t3-server-setup`, `gh`). Leave the scope out when the type already names the
 area (`docs:`, `ci:`, `test:`). Mark a change that breaks an existing setup
 with `!` after the scope and a `BREAKING CHANGE:` footer that says what to
@@ -228,7 +228,7 @@ committed.
 | Path                       | What it is                                                    |
 | -------------------------- | ------------------------------------------------------------- |
 | `install.sh`               | The installer: links, settings merge, identity                |
-| `ghostty/`, `zsh/`, `starship/`, `jj/`, `mise/`, `claude/`, `agents/`, `agy/`, `infra/`, `navi/` | The configs it installs |
+| `zsh/`, `starship/`, `jj/`, `mise/`, `claude/`, `agents/`, `agy/`, `infra/`, `navi/` | The configs it installs |
 | `bin/`                     | Commands linked into `~/.local/bin`: `agent-preflight`, `dotfiles-update`, `devvm`, `t3-server-setup`, `gh` |
 | `codex/`                   | `repo-profile.example.toml`, the Codex profile template `jwx` needs, and `check-profile.sh`, which checks a profile. Not installed |
 | `AGENTS.md`, `CLAUDE.md`   | The repo's rules for coding agents, and the Claude import of them |

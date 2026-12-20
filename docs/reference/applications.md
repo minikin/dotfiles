@@ -10,7 +10,7 @@ Install status tags:
 - `MAS`: Mac App Store app (`mas install <id>` after signing into the App Store app).
 - `Manual`: direct vendor download with no Homebrew Cask or Mac App Store package.
 
-## Actively used apps (37)
+## Actively used apps (34)
 
 | App | Bundle ID | Status | Install command or source | Setup notes |
 |---|---|---|---|---|
@@ -25,7 +25,6 @@ Install status tags:
 | **Clop** | `com.lowtechguys.Clop` | `Brewfile` | `cask "clop"` (`https://lowtechguys.com/clop/`) | Optional Pro license, grant Accessibility and Automation permissions, links `~/.local/bin/clop`. |
 | **FluxMarkdown** | `com.xykong.Markdown` | `Brewfile` | `cask "xykong/tap/flux-markdown"` (`https://github.com/xykong/flux-markdown/releases`) | Enable QuickLook preview extension. If previews break, run Help, Repair Quick Look. |
 | **Gemini** | `com.google.GeminiMacOS` | `Brewfile` | `cask "google-gemini"` (`https://gemini.google/`) | Sign into Google account. |
-| **Ghostty** | `com.mitchellh.ghostty` | `Brewfile` | `cask "ghostty"` (`https://ghostty.org/`) | Grant Accessibility permission for the global `` Cmd+` `` quick terminal. |
 | **GitHub Desktop** | `com.github.GitHubClient` | `Brewfile` | `cask "github"` (`https://desktop.github.com/`) | Sign into GitHub account, optional CLI `/usr/local/bin/github`. |
 | **Goodnotes** | `com.goodnotesapp.x` | `MAS` | `mas install 1444383602` (`https://apps.apple.com/app/id1444383602`) | Requires Apple Account in App Store, sign into Goodnotes for iCloud and license sync. |
 | **Google Chrome** | `com.google.Chrome` | `Brew cask` | `brew install --cask google-chrome` (`https://www.google.com/chrome/`) | Sign into Chrome profiles and sync extensions. |
@@ -33,7 +32,7 @@ Install status tags:
 | **ImageOptim** | `net.pornel.ImageOptim` | `Brew cask` | `brew install --cask imageoptim` (`https://imageoptim.com/mac`) | Freeware, no account needed. |
 | **JayJay** | `dev.hewig.jayjay` | `Brewfile` | `cask "hewigovens/tap/jayjay"` (`https://github.com/hewigovens/jayjay/releases`) | Requires `jj` formula, installs `jayjay` CLI. |
 | **Mole** | `com.tw93.MoleApp` | `Brew cask` | `brew install --cask mole-app` (`https://mole.fit/`) | Grant Full Disk Access if deep cleaning is used. |
-| **OpenInTerminal** | `wang.jianing.app.OpenInTerminal` | `Brewfile` | `cask "openinterminal"` (`https://github.com/Ji4n1ng/OpenInTerminal`) | Configured by `install.sh` and `dotfiles-update` to place Zed on the top level of Finder's context menu. Click Allow if Ghostty prompts for App Group access, and toggle on under System Settings, General, Login Items and Extensions (Finder or File Providers). |
+| **OpenInTerminal** | `wang.jianing.app.OpenInTerminal` | `Brewfile` | `cask "openinterminal"` (`https://github.com/Ji4n1ng/OpenInTerminal`) | Configured by `install.sh` and `dotfiles-update` to place Zed on the top level of Finder's context menu. Click Allow if your terminal prompts for App Group access, and toggle on under System Settings, General, Login Items and Extensions (Finder or File Providers). |
 | **OrbStack** | `dev.kdrag0n.MacVirt` | `Brewfile` | `cask "orbstack"` (`https://orbstack.dev/`) | Launch once to start daemon and link `/usr/local/bin/{docker,orb,orbctl,kubectl}` for `infra up`. |
 | **Pages Creator Studio** | `com.apple.Pages` | `MAS` | `mas install 361309726` (`https://apps.apple.com/app/id361309726`) | Requires Apple Account in App Store. |
 | **Pixelmator Pro** | `com.pixelmatorteam.pixelmator.x` | `MAS` | `mas install 1289583905` (`https://apps.apple.com/app/id1289583905`) | Paid legacy App Store purchase under Apple Account. |

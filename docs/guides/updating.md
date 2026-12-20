@@ -18,20 +18,16 @@ The target is wherever you cloned the repo, `~/src/dotfiles` in this example.
 `~/.config/dotfiles/config`, and the shell exports it, so `cd "$DOTFILES_DIR"`
 works from anywhere.
 
-Edit `~/.zshrc`, `~/.config/ghostty/config`, `~/.config/jj/config.toml` or
+Edit `~/.zshrc`, `~/.config/starship.toml`, `~/.config/jj/config.toml` or
 any other linked file in place, or edit the file in the repo. Both are the
 same file. Reload what you changed:
 
 ```sh
-reload    # validates Ghostty, jj and zsh configs, then restarts zsh
+reload    # validates the jj and zsh configs, then restarts zsh
 ```
 
 `reload` stops before the restart when a config is broken, so a typo never
-leaves you with a shell that cannot start. It only validates Ghostty: press
-`cmd+shift+,` to apply `ghostty/config`.
-
-Some Ghostty settings, such as `macos-option-as-alt`, apply only to new
-windows.
+leaves you with a shell that cannot start.
 
 Six files are not links, and an edit in the repo does not reach them by
 itself:
@@ -57,7 +53,7 @@ itself:
 cd "$DOTFILES_DIR"
 jj st
 jj diff --git
-jj commit -m "feat(ghostty): bump font size"
+jj commit -m "feat(zsh): add a workspace alias"
 just check
 jland
 ```

@@ -81,7 +81,6 @@ This application has no Homebrew Cask or Mac App Store package and must be downl
 
 1. **1Password**: Sign in and enable Settings, Developer, **Use the SSH Agent** so `/Applications/1Password.app/Contents/MacOS/op-ssh-sign` works for signed commits.
 2. **Shottr**: Run `./install.sh --shottr` to free system screenshot shortcuts, then assign `⇧⌘3`/`4`/`5` in Shottr Preferences, Hotkeys and grant Screen Recording permission.
-3. **Ghostty**: Grant Accessibility permission under System Settings, Privacy and Security so the global `` Cmd+` `` quick terminal works.
-4. **Tailscale**: Install with `brew install --cask tailscale-app`, sign into your tailnet, approve the System/Network Extension prompt, and enable `/usr/local/bin/tailscale` CLI integration in Tailscale settings.
-5. **OrbStack**: Launch once to start the VM daemon and link `/usr/local/bin/{docker,orb,orbctl,kubectl}` for `infra up`.
-6. **OpenInTerminal**: `./install.sh` and `dotfiles-update` configure OpenInTerminal to place Zed on the top level of Finder's right-click menu. Run `./scripts/configure-openinterminal.sh` from Ghostty if macOS asks for App Group permission and click **Allow**, then enable **OpenInTerminal** under System Settings, General, Login Items and Extensions (Finder or File Providers).
+3. **Tailscale**: Install with `brew install --cask tailscale-app`, sign into your tailnet, approve the System/Network Extension prompt, and enable `/usr/local/bin/tailscale` CLI integration in Tailscale settings.
+4. **OrbStack**: Launch once to start the VM daemon and link `/usr/local/bin/{docker,orb,orbctl,kubectl}` for `infra up`.
+5. **OpenInTerminal**: `./install.sh` and `dotfiles-update` configure OpenInTerminal to place Zed on the top level of Finder's right-click menu. Run `./scripts/configure-openinterminal.sh` from your terminal if macOS asks for App Group permission and click **Allow**, then enable **OpenInTerminal** under System Settings, General, Login Items and Extensions (Finder or File Providers).

@@ -80,7 +80,7 @@ The script prints a `==` header before each step.
 | Step | Header                       | What it does                                                                                     |
 | ---- | ---------------------------- | ------------------------------------------------------------------------------------------------ |
 | 0    | `== brew bundle`             | Only with `--brew` or `--all`: installs everything in the `Brewfile`, then runs `rustup default stable` when Homebrew's rustup has no default toolchain. |
-| 1    | `== symlinks`                | Links each repo file below into `$HOME`, then moves Ghostty's macOS config aside.               |
+| 1    | `== symlinks`                | Links each repo file below into `$HOME`.                                                        |
 | 2    | `== .zprofile`               | Appends `zsh/zprofile.snippet` to `~/.zprofile` if the mise shims line is missing, and the keg-only rustup `PATH` line if an older snippet has none. |
 | 3    | `== .zshenv`                 | Appends `zsh/zshenv.snippet` and the `ssd.zsh` source line to `~/.zshenv`, each only if its marker line is missing. |
 | 4    | `== external SSD`            | With `DOTFILES_SSD_DIR` mounted: creates `worktrees` and `cargo-home` on the drive and links `cargo-home/config.toml` and `cargo-home/credentials.toml` to their `~/.cargo` copies when the drive has none, since cargo reads its user config and registry tokens only from `CARGO_HOME`. The drive counts as mounted when its `stat` device differs from that of `$HOME`, so a folder left at the mount path on the internal disk does not, and a subfolder of the drive does. Warns when it is not mounted, prints `skip` without it. |
@@ -98,13 +98,12 @@ The script prints a `==` header before each step.
 | 16   | `== screenshot shortcuts`    | Only with `--shottr`: turns off the macOS screenshot shortcuts.                                  |
 | 17   | `== global mise tools`       | Only with `--brew` or `--all`: puts Homebrew's keg-only rustup on `PATH` and runs `mise --cd ~ install`. A failure prints `mise install failed: ...` and the install goes on. |
 | 18   | `== agent surface`           | Runs `scripts/sync-agent-surface.py` so `agents/surface.json` removes the listed plugins, skill directories and local MCP servers, and vendored skill names leave the skill updaters' lock files. It never passes `--rollout`: the vendored plugins (`rollout_uninstall_plugins`) go only through `just surface-rollout`, run after the per-provider loader check lists the vendored skills. `--dry-run` prints the plan and writes nothing. `--cli` also uninstalls marketplace plugins. Account-synced plugins are forced off, and claude.ai connector credentials stay on the account. |
-| 19   | `== checks`                  | Runs `ghostty +validate-config` and, unless `--dry-run`, deletes `~/.zcompdump*`.               |
+| 19   | `== checks`                  | Unless `--dry-run`, deletes `~/.zcompdump*`.                                                    |
 
 ## Linked files
 
 | Repo file                | Link created                          |
 | ------------------------ | ------------------------------------- |
-| `ghostty/config`         | `~/.config/ghostty/config`            |
 | `zsh/zshrc`              | `~/.zshrc`                            |
 | `zsh/jj.zsh`             | `~/.config/zsh/jj.zsh`                |
 | `zsh/sign.zsh`           | `~/.config/zsh/sign.zsh`              |
@@ -164,11 +163,6 @@ recorded target, or moves the folder back.
 If `~/.local/bin/gh` is already a regular executable that is not this wrapper
 (such as a standalone `gh` binary), `install.sh` skips it with a warning
 instead of moving it aside.
-
-After the links, if
-`~/Library/Application Support/com.mitchellh.ghostty/config.ghostty` exists,
-it is moved to `config.ghostty.bak-<stamp>`. Ghostty reads that file after
-`~/.config/ghostty/config`, so any copy of it overrides the linked config.
 
 `just drift` reads the same `link` lines and the `scripts/skill-links.sh` list, and reports each destination as
 `linked`, `elsewhere` (a symlink that does not resolve to the repo file,
@@ -551,10 +545,11 @@ by default) exists. It invokes `scripts/configure-openinterminal.sh`, which:
    `~/Library/Application Scripts/wang.jianing.app.OpenInTerminal.OpenInTerminalFinderExtension/generalScript.scpt`
    is missing, waiting up to 5 seconds so `OpenInTerminal.app` finishes
    `firstSetup()` and writes its `.scpt` helpers before defaults are written.
-3. Writes the 9 `group.wang.jianing.app.OpenInTerminal` preferences listed
+3. Writes the 8 `group.wang.jianing.app.OpenInTerminal` preferences listed
    below in order via `defaults -container group.wang.jianing.app.OpenInTerminal`,
    with `FirstSetup = true` last so an interrupted write never marks setup
-   complete. If any write fails (for example when macOS TCC blocks container
+   complete. It writes no `DefaultTerminal`, so an existing value is left as
+   it is and a fresh install keeps OpenInTerminal's own default. If any write fails (for example when macOS TCC blocks container
    writes from a non-interactive shell), it prints a
    `skip OpenInTerminal defaults:` message and continues.
 4. Registers the `FinderSync` extension and requests enabling it with
@@ -564,7 +559,6 @@ by default) exists. It invokes `scripts/configure-openinterminal.sh`, which:
 
 | Key | Value |
 | --- | --- |
-| `DefaultTerminal` | `Ghostty` |
 | `DefaultEditor` | `Zed` |
 | `HideContextMenuItems` | `false` |
 | `ContextMenuUseSubmenu` | `false` |
@@ -607,7 +601,6 @@ The script never deletes a backup.
 | What                                   | Backed up when                         |
 | -------------------------------------- | -------------------------------------- |
 | A link destination                     | It exists and does not resolve to the repo file. |
-| `config.ghostty` under Application Support | It exists.                          |
 | `~/.claude/settings.json`              | It exists and the merge changes it.    |
 | `~/.t3/userdata/themes/*.json`         | A symlink, directory, or file with older content exists. |
 | `~/.t3/userdata/settings.json`         | It exists and the `defaultTheme` update changes it. |
@@ -635,18 +628,11 @@ The script runs under `set -euo pipefail`.
 | `2`  | The second identity's folder is neither absolute nor starts with `~`.       |
 | non-zero | Any other failing command, for example `mkdir`, `mv` or `ln`.           |
 
-A failing `ghostty +validate-config` prints Ghostty's errors and leaves out
-the `ok   ghostty config valid` line, but does not stop the script. The check
-runs only when `ghostty` is on `PATH` or
-`/Applications/Ghostty.app/Contents/MacOS/ghostty` exists, and never under
-`--dry-run`.
-
 ## Idempotency
 
 | Step                 | Check that makes a second run a no-op                                  |
 | -------------------- | ---------------------------------------------------------------------- |
 | Links                | `dest -ef src`: already linked, prints `ok`.                           |
-| `config.ghostty`     | Moved on the first run, so it no longer exists.                        |
 | `~/.zprofile`        | `grep` for `mise activate zsh --shims`.                                |
 | `~/.zshenv`          | `grep` for `dotfiles: PATH for non-interactive ssh logins`.            |
 | Claude settings      | `jq` equality of the merged result and the current file.               |

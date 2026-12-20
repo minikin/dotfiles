@@ -48,7 +48,7 @@ my-service · kqzv (empty) · Opus · 3% ctx · $0.05
 
 The first part comes from `~/.claude/where.sh`. In a jj workspace or a git
 worktree it is `<repo>/<workspace>`, bold and in the workspace's colour, the
-same colour as the split's [background tint](../reference/shell-commands.md#tab-title-and-tint).
+same colour as the pane's [background tint](../reference/shell-commands.md#tab-title-and-tint).
 In the main checkout it is the bare repo name, without colour. Below the
 workspace root, the subdirectory follows a colon, as in
 `my-service/fix-retry:src/consumer`. Outside a repo it is the directory, such
@@ -117,7 +117,7 @@ When `install.sh` merges the fragment, keys from the fragment win, the
 
 ## Notifications
 
-With several agents in splits, a plain bell does not say which agent wants
+With several agents in panes, a plain bell does not say which agent wants
 you. The fragment runs `~/.claude/notify.sh` on two hook events, and the
 notification's title says where the agent works: `<repo>/<workspace>`,
 such as `my-service/fix-retry`, the repo name in the main checkout, or the
@@ -133,12 +133,9 @@ agent was done a minute earlier.
 
 Hooks run without a controlling terminal and cannot write to `/dev/tty`. So
 `notify.sh` prints `{"terminalSequence": "..."}` and Claude Code writes the
-sequence to the terminal itself: an OSC 777 desktop notification, which
-Ghostty shows, followed by a bell. The bell no longer shows a notification of
-its own (`bell-features` has no `system`), but it still bounces the dock
-icon, marks the tab title and flashes the split border. Claude Code writes
-the sequence only in an interactive session that is on screen, never with
-`-p`.
+sequence to the terminal itself: an OSC 777 desktop notification, which the
+terminal shows, followed by a bell. Claude Code writes the sequence only in
+an interactive session that is on screen, never with `-p`.
 
 The fragment also sets `preferredNotifChannel` to `notifications_disabled`,
 which turns off Claude Code's built-in notification, titled "Claude Code".

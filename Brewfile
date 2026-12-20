@@ -90,10 +90,8 @@ cask "claude"
 cask "chatgpt"
 cask "google-gemini"
 
-# Phone access with Moshi (see docs/guides/phone-access.md). osewa comes from its install script.
-tap "rjyo/moshi"
-brew "rjyo/moshi/moshi-hook", trusted: true  # daemon behind the Moshi app: agent inbox, approvals, osewa setup
-brew "mosh"               # Moshi's fallback transport
+# Phone access over Tailscale (see docs/guides/phone-access.md).
+brew "mosh"               # keeps the phone's session through network changes
 brew "herdr"
 
 # Data / messaging (local services run in Docker: see infra/compose.yaml)

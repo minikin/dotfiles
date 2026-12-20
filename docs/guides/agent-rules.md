@@ -133,7 +133,6 @@ just doctor                # from the dotfiles checkout: drift, agent-preflight,
 
 | Check                 | How                                                        |
 | --------------------- | ---------------------------------------------------------- |
-| Moshi paired          | `moshi-hook status` shows `status: paired`                 |
 | Rex answering         | `rex --autostart=false whoami --json` exits 0              |
 | No API-key variables  | none of `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_API_KEY`, `CODEX_API_KEY` and `CODEX_HOME` is set in the shell or in `launchctl getenv`. A missing or failing `launchctl` is a `FAIL`, not `ok`. On Linux, which has no launchd, that half is skipped with an `info` line |
 | Claude subscription   | `claude auth status`: logged in, `authMethod` `claude.ai`  |
@@ -146,8 +145,7 @@ just doctor                # from the dotfiles checkout: drift, agent-preflight,
 
 Claude has no command that prints its usage limits. `/usage` inside a
 session shows them. The script prints names, never values, and never a jj
-name, email or key, a path under `$HOME` other than as `~/...`, or the Moshi
-host name. The exit status is 0 with no `FAIL` line, 1 with one, and 2 for
+name, email or key, or a path under `$HOME` other than as `~/...`. The exit status is 0 with no `FAIL` line, 1 with one, and 2 for
 an unknown argument.
 
 On a new Mac the checks also need the skills, plugins and MCP servers in

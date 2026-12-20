@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# bin/agent-preflight against stub moshi-hook, rex, claude, codex, launchctl, jj and agy.
+# bin/agent-preflight against stub rex, claude, codex, launchctl, jj and agy.
 
 load helpers
 
@@ -14,9 +14,6 @@ setup() {
   export STUB_LOG="$BATS_TEST_TMPDIR/calls.log"
   : >"$STUB_LOG"
 
-  stub moshi-hook <<'EOF'
-printf 'status:       %s\nhost id:      host_0000\ndisplay name: Example-Host-Of-Someone\n' "${STUB_MOSHI:-paired}"
-EOF
   stub rex <<'EOF'
 echo "rex $*" >>"$STUB_LOG"
 [[ $1 == --autostart=false ]] || exit 9
@@ -93,7 +90,7 @@ preflight() {
 @test "preflight: everything in order passes, one ok line per check" {
   preflight
   [ "$status" -eq 0 ]
-  [ "${#lines[@]}" -eq 7 ]
+  [ "${#lines[@]}" -eq 6 ]
   [[ $output == *"ok    jj: identity set, signing configured"* ]] || false
   [[ $output != *agy:* && $output != *"codex profile"* ]] || false
   [[ $output != *FAIL* ]] || false
@@ -103,12 +100,6 @@ preflight() {
 @test "preflight: rex is asked without autostart" {
   preflight
   grep -qx 'rex --autostart=false whoami --json' "$STUB_LOG"
-}
-
-@test "preflight: an unpaired Moshi fails" {
-  STUB_MOSHI=unpaired preflight
-  [ "$status" -eq 1 ]
-  [[ $output == *"FAIL  moshi: unpaired"* ]] || false
 }
 
 @test "preflight: no Rex server fails" {
@@ -146,13 +137,12 @@ preflight() {
   [[ $output == *"FAIL  codex: not logged in with ChatGPT"* ]] || false
 }
 
-@test "preflight: never prints a value, a name, an email, a key, a home path or the Moshi host name" {
+@test "preflight: never prints a value, a name, an email, a key or a home path" {
   agy_ready
   mkdir -p "$HOME/src/app"
   ANTHROPIC_API_KEY=test-not-a-key STUB_LAUNCHD_VAR=OPENAI_API_KEY STUB_JJ_ROOT="$HOME/src/app" preflight --limits
   [[ $output != *test-not-a-key* ]] || false
   [[ $output != *example.com* ]] || false
-  [[ $output != *Example-Host* ]] || false
   [[ $output != *"Example Person"* ]] || false
   [[ $output != *AAAAtestnotakey* ]] || false
   [[ $output != *sk-test* ]] || false
@@ -282,7 +272,7 @@ EOF
   [ "$status" -eq 0 ]
   [[ $output == *"ok    agy: guard hook registered"* ]] || false
   [[ $output == *"ok    agy: rex-orchestrator skill linked to Claude's"* ]] || false
-  [ "${#lines[@]}" -eq 9 ]
+  [ "${#lines[@]}" -eq 8 ]
 }
 
 @test "preflight: an agy guard entry that is missing, disabled, unmatched or another command fails" {

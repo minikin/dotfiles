@@ -35,20 +35,12 @@ Shared rules marker: agents-rules-3f9c2a71
 - Ask only when the decision is really mine. Otherwise pick the sensible default, say so, and
   continue.
 - Put every choice, approval or yes/no to me through your choice-menu tool when you have one.
-  Without one, use a short numbered list in chat. Recommended option first.
+  Without one, use a short numbered list in chat. Recommended option first. I often work from
+  my phone.
 - The last option is always one like "I'll say it", for when none fits and I want to answer by
   voice. When I pick it, stop and wait for my next message.
-- I often work from my phone. When Moshi is paired (`moshi-hook status` shows `paired`), also send
-  every question to the phone, in the background, and take the first answer from either place:
-  `moshi-hook ask --require-remote --option "<choice 1>" --option "<choice 2>" "<question>"`
-  - One `--option` per choice, 2 to 6 of them.
-  - `--options` takes one comma-separated string (`--options "A,B,C"`). Passing it several
-    separate arguments reads only the first and fails with exit 2.
-  - Never pass `--source claude`: the tool rejects it as a built-in name.
-- For a status ping with no question: `moshi-hook notify "<message>"`. It does not reach the phone
-  while the app is closed, so a question always goes through `moshi-hook ask`.
 - Inside T3 Code (`T3CODE_THREAD_ID` set or T3 MCP tools available), rely on T3's native prompts
-  and notifications instead of mirroring through `moshi-hook`.
+  and notifications.
 
 ## Sub-agents on my subscriptions
 

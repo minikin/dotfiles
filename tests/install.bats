@@ -149,12 +149,12 @@ SETTINGS() { echo "$HOME/.claude/settings.json"; }
   run_install
   [ "$status" -eq 0 ]
   mkdir -p "$HOME/.local/bin"
-  printf '#!/bin/sh\n' > "$HOME/.local/bin/osewa"
-  chmod +x "$HOME/.local/bin/osewa"
+  printf '#!/bin/sh\n' > "$HOME/.local/bin/herdr"
+  chmod +x "$HOME/.local/bin/herdr"
   # env -i is what sshd hands a command: no PATH from the parent, only zsh's default.
-  run env -i HOME="$HOME" zsh -c 'command -v osewa; print -rl -- $path'
+  run env -i HOME="$HOME" zsh -c 'command -v herdr; print -rl -- $path'
   [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "$HOME/.local/bin/osewa" ]
+  [ "${lines[0]}" = "$HOME/.local/bin/herdr" ]
   [[ $output == *$'\n/opt/homebrew/bin'* ]] || false
 }
 
@@ -965,7 +965,7 @@ STUB
   grep -qx 'brew bundle --file=-' "$BATS_TEST_TMPDIR/calls"
   ! grep -qE '^[[:space:]]*cask[[:space:]]|# macos-only' "$BATS_TEST_TMPDIR/used" || false
   grep -qx 'brew "jj"' "$BATS_TEST_TMPDIR/used"
-  grep -q '^tap "rjyo/moshi"' "$BATS_TEST_TMPDIR/used"
+  grep -q '^tap "anomalyco/tap"' "$BATS_TEST_TMPDIR/used"
 }
 
 @test "install: on Linux --all skips the screenshot step" {
@@ -1825,6 +1825,26 @@ STUB
     [[ $output == *"must be an ssh host alias"* ]] || false
   done
   [ ! -e "$HOME/.zshrc" ]
+}
+
+@test "install: a bad DOTFILES_SURFACE_HOST is rejected before any change" {
+  for bad in prod OP 'dev; x'; do
+    DOTFILES_SURFACE_HOST=$bad run_install
+    [ "$status" -eq 2 ]
+    [[ $output == *"DOTFILES_SURFACE_HOST must be op, older or dev"* ]] || false
+  done
+  [ ! -e "$HOME/.zshrc" ]
+}
+
+@test "install: DOTFILES_SURFACE_HOST is saved and a later run keeps it" {
+  DOTFILES_SURFACE_HOST=dev run_install
+  [ "$status" -eq 0 ]
+  grep -qx 'DOTFILES_SURFACE_HOST=dev' "$HOME/.config/dotfiles/config"
+  [[ $output == *"host dev "* ]] || false
+  run_install
+  [ "$status" -eq 0 ]
+  grep -qx 'DOTFILES_SURFACE_HOST=dev' "$HOME/.config/dotfiles/config"
+  [[ $output == *"host dev "* ]] || false
 }
 
 @test "install: the saved config is read as data and never run" {

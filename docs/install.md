@@ -91,7 +91,7 @@ exec zsh
 Ghostty and the JetBrains Mono Nerd Font, terminal and shell tools (`bash`,
 `tmux`, `zellij`, `atuin`, `ripgrep`, `fd`, `delta`, `difftastic`), jj and
 `jjui`, mise, just, `uv`, `pyenv`, `rbenv`, `ruff`, AI tools (`claude-code`,
-`codex`, `opencode`, `ollama`, desktop apps), `moshi-hook`, `mosh` and `herdr`
+`codex`, `opencode`, `ollama`, desktop apps), `mosh` and `herdr`
 for phone access, `libpq`, `redis`, `kcat`, API and Kubernetes tools, desktop
 productivity casks (`1password`, `orbstack`, `zed`, `shottr`, `cleanshot`,
 `kaleidoscope`), `mas` and what the repo's own checks need. On an existing Mac

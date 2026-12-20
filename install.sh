@@ -234,6 +234,11 @@ if (( BREW )); then
 fi
 
 echo "== symlinks"
+# ghostty/config left the repo. Remove only the link an older run made to it, never a user's own file.
+OLD_GHOSTTY=$HOME/.config/ghostty/config
+if [[ -L $OLD_GHOSTTY && $(readlink "$OLD_GHOSTTY") == "$REPO/ghostty/config" ]]; then
+  run rm "$OLD_GHOSTTY"
+fi
 link zsh/zshrc                "$HOME/.zshrc"
 link zsh/jj.zsh               "$HOME/.config/zsh/jj.zsh"
 link zsh/sign.zsh             "$HOME/.config/zsh/sign.zsh"

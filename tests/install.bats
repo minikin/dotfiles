@@ -1155,6 +1155,19 @@ EOF
   [[ $output != *"note OpenInTerminal Finder extension is off:"* ]] || false
 }
 
+@test "install: removes the retired Ghostty link into the repo and keeps any other Ghostty config" {
+  copy_repo
+  mkdir -p "$HOME/.config/ghostty"
+  ln -s "$DOTFILES/ghostty/config" "$HOME/.config/ghostty/config"
+  run_install
+  [ "$status" -eq 0 ]
+  [ ! -L "$HOME/.config/ghostty/config" ]
+  ln -s "$BATS_TEST_TMPDIR/mine" "$HOME/.config/ghostty/config"
+  run_install
+  [ "$status" -eq 0 ]
+  [ -L "$HOME/.config/ghostty/config" ]
+}
+
 @test "install: runs rex skill setup, prints it on --dry-run, and skips without rex" {
   printf '#!/bin/sh\necho "rex $*" >> "%s"\n' "$BATS_TEST_TMPDIR/rex-calls" > "$BATS_TEST_TMPDIR/rex"
   chmod +x "$BATS_TEST_TMPDIR/rex"

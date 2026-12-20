@@ -89,12 +89,12 @@ exec zsh
 
 `--all` runs `brew bundle` first, which installs everything in the `Brewfile`:
 Ghostty and the JetBrains Mono Nerd Font, terminal and shell tools (`bash`,
-`tmux`, `zellij`, `atuin`, `ripgrep`, `fd`, `delta`, `difftastic`), jj and
+`tmux`, `atuin`, `ripgrep`, `fd`, `delta`, `difftastic`), jj and
 `jjui`, mise, just, `uv`, `pyenv`, `rbenv`, `ruff`, AI tools (`claude-code`,
 `codex`, `opencode`, `ollama`, desktop apps), `mosh` and `herdr`
 for phone access, `libpq`, `redis`, `kcat`, API and Kubernetes tools, desktop
-productivity casks (`1password`, `orbstack`, `zed`, `shottr`, `cleanshot`,
-`kaleidoscope`), `mas` and what the repo's own checks need. On an existing Mac
+productivity casks (`1password`, `orbstack`, `zed`, `shottr`,
+`cleanshot`), `mas` and what the repo's own checks need. On an existing Mac
 that already has non-Homebrew copies of those apps in `/Applications`, adopt
 them first with `brew install --cask --adopt <cask>` so `brew bundle` does not
 stop on existing app bundles. See [Installing macOS apps](guides/mac-apps.md)

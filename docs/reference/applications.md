@@ -23,7 +23,6 @@ Install status tags:
 | **Claude** | `com.anthropic.claudefordesktop` | `Brewfile` | `cask "claude"` (`https://claude.com/download`) | Sign into Claude account. |
 | **CleanShot X** | `pl.maketheweb.cleanshotx` | `Brewfile` | `cask "cleanshot"` (`https://cleanshot.com/`) | Paid license key, grant Screen Recording and Accessibility permissions. |
 | **Clop** | `com.lowtechguys.Clop` | `Brewfile` | `cask "clop"` (`https://lowtechguys.com/clop/`) | Optional Pro license, grant Accessibility and Automation permissions, links `~/.local/bin/clop`. |
-| **DataGrip** | `com.jetbrains.datagrip` | `Brewfile` | `cask "datagrip"` (`https://www.jetbrains.com/datagrip/`) | Sign into JetBrains account or license. |
 | **FluxMarkdown** | `com.xykong.Markdown` | `Brewfile` | `cask "xykong/tap/flux-markdown"` (`https://github.com/xykong/flux-markdown/releases`) | Enable QuickLook preview extension. If previews break, run Help, Repair Quick Look. |
 | **Gemini** | `com.google.GeminiMacOS` | `Brewfile` | `cask "google-gemini"` (`https://gemini.google/`) | Sign into Google account. |
 | **Ghostty** | `com.mitchellh.ghostty` | `Brewfile` | `cask "ghostty"` (`https://ghostty.org/`) | Grant Accessibility permission for the global `` Cmd+` `` quick terminal. |
@@ -33,7 +32,6 @@ Install status tags:
 | **Grammarly Desktop** | `com.grammarly.ProjectLlama` | `Brew cask` | `brew install --cask grammarly-desktop` (`https://www.grammarly.com/desktop`) | Sign into Grammarly account and grant Accessibility permission. |
 | **ImageOptim** | `net.pornel.ImageOptim` | `Brew cask` | `brew install --cask imageoptim` (`https://imageoptim.com/mac`) | Freeware, no account needed. |
 | **JayJay** | `dev.hewig.jayjay` | `Brewfile` | `cask "hewigovens/tap/jayjay"` (`https://github.com/hewigovens/jayjay/releases`) | Requires `jj` formula, installs `jayjay` CLI. |
-| **Kaleidoscope** | `app.kaleidoscope.v4` | `Brewfile` | `cask "kaleidoscope"` (`https://kaleidoscope.app/`) | Paid license, install `ksdiff` CLI integration to `/usr/local/bin/ksdiff`. |
 | **Mole** | `com.tw93.MoleApp` | `Brew cask` | `brew install --cask mole-app` (`https://mole.fit/`) | Grant Full Disk Access if deep cleaning is used. |
 | **OpenInTerminal** | `wang.jianing.app.OpenInTerminal` | `Brewfile` | `cask "openinterminal"` (`https://github.com/Ji4n1ng/OpenInTerminal`) | Configured by `install.sh` and `dotfiles-update` to place Zed on the top level of Finder's context menu. Click Allow if Ghostty prompts for App Group access, and toggle on under System Settings, General, Login Items and Extensions (Finder or File Providers). |
 | **OrbStack** | `dev.kdrag0n.MacVirt` | `Brewfile` | `cask "orbstack"` (`https://orbstack.dev/`) | Launch once to start daemon and link `/usr/local/bin/{docker,orb,orbctl,kubectl}` for `infra up`. |
@@ -59,7 +57,6 @@ Install status tags:
 | **Android Studio** | `com.google.android.studio` | `Brew cask` | `brew install --cask android-studio` (`https://developer.android.com/studio/`) | Complete SDK and emulator first-run wizard for mobile/Flutter projects. |
 | **DeskPad** | `com.stengo.DeskPad` | `Brew cask` | `brew install --cask deskpad` (`https://github.com/Stengo/DeskPad`) | Virtual display utility for screen sharing, grant Screen Recording if prompted. |
 | **Hyperkey** | `com.knollsoft.Hyperkey` | `Brew cask` | `brew install --cask hyperkey` (`https://hyperkey.app/`) | Grant Accessibility permission and enable Launch at login. |
-| **Redis Insight** | `org.RedisLabs.RedisInsight-V2` | `Brewfile` | `cask "redis-insight"` (`https://redis.io/insight/`) | Point at local `redis://localhost:6379` from `infra up`. |
 | **SnippetsLab** | `com.renfei.SnippetsLab` | `MAS` | `mas install 1006087419` (`https://apps.apple.com/app/id1006087419`) | Requires Apple Account in App Store, enable iCloud sync if used. |
 | **xScope** | `com.iconfactory.xScope` | `Brew cask` | `brew install --cask xscope` (`https://xscopeapp.com/`) | Enter paid license and grant Screen Recording permission. |
 

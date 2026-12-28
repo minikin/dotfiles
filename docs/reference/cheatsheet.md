@@ -145,7 +145,7 @@ redis-cli monitor                                       # live command stream
 | `govulncheck` | `govulncheck ./...` |
 | `gremlins` | Go mutation testing, `gremlins unleash` |
 | `staticcheck` | Go static analysis, `staticcheck ./...` |
-| `cargo-*`, `abtop` | Rust inspection, coverage and mutation checks (`cargo audit`, `cargo deny`, `cargo insta`, `cargo llvm-cov`, `cargo mutants`, `cargo semver-checks`, `cargo crap`, `abtop`) |
+| `cargo-*`, `saboteur`, `abtop` | Rust inspection, coverage, dead-dep and mutation checks (`cargo audit`, `cargo deny`, `cargo insta`, `cargo llvm-cov`, `cargo machete`, `cargo semver-checks`, `cargo crap`, `saboteur check`, `abtop`) |
 | `node` (26), `pnpm`, `npm:prettier` | `pnpm install --frozen-lockfile`, `pnpm run <script>`, `prettier --check .` |
 | `yq`, `helm`, `gcloud`, `pypi:harbor` | YAML querying, Helm charts, Google Cloud CLI and Harbor benchmarks |
 | `mise` | `mise ls`, `mise install`, `mise tasks`, `mise run <task>` |
@@ -177,11 +177,7 @@ Go and Rust (`rustup`) come from the Brewfile, and each project's `go.mod` `tool
 
 | Command | Action |
 |---|---|
-| `rbtop [host...]` | Rex tab with slim `btop` (CPU, mem, disks, battery, GPU) here and on each host (default hosts: `REX_BTOP_HOSTS`). See [shell commands](shell-commands.md#rbtop) |
 | `devvm [ssh args...]` / `devvm start\|stop\|status\|login` | Sign into AWS SSO, start the EC2 dev VM if stopped, wait for SSM `Online` and connect. See [Dev VM on AWS](../guides/dev-vm.md) |
-| `t3-server-setup [--check] [--pair] [--protect]` | Set up or check Tailscale Serve and T3 Code server (`--port`, `--base-dir`, `--dry-run`, `--no-install`) |
-| `t3 theme set <id\|file>` / `clear` / `show` | Switch local T3 Code theme (`ink-meridian-primary`, `env-local-primary`, or file path). See [T3 Code](../guides/t3-code.md) |
-| T3 shortcuts (macOS): `Ctrl+Shift+H`, `Ctrl+Shift+R`, `Cmd+Shift+S`, `Cmd+.` | Cycle draft host, run project `check`, settle thread, stop turn in T3 Code. See [Keybindings](keybindings.md#t3-code) |
 
 ## Maintaining the dotfiles (from `$DOTFILES_DIR`)
 

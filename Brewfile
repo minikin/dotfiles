@@ -1,7 +1,6 @@
 # On Linux, install.sh --brew drops every cask and every line tagged "# macos-only".
 
 # Terminal
-cask "rex-app"             # the main terminal. install.sh runs `rex skill setup` for the agents
 cask "font-jetbrains-mono-nerd-font"
 brew "bash"
 brew "tmux"
@@ -10,7 +9,6 @@ brew "terminal-notifier"  # macos-only
 
 # Screenshots (./install.sh --shottr frees ⇧⌘3/4/5 for it)
 cask "shottr"
-cask "cleanshot"
 
 # Shell
 brew "starship"
@@ -52,13 +50,10 @@ brew "just"
 brew "uv"
 brew "prek"
 brew "sccache"
-brew "rbenv"
 brew "ruff"
 brew "watchman"
 brew "cmake"
-brew "cargo-nextest"
 brew "cargo-binstall"
-brew "poetry"
 brew "ffmpeg"
 brew "mas"                # macos-only: CLI for Mac App Store installs listed in docs/reference/applications.md
 cask "1password"
@@ -78,15 +73,9 @@ tap "anomalyco/tap"
 brew "anomalyco/tap/opencode", trusted: true
 cask "claude-code@latest"
 cask "codex"
-brew "ollama"
 cask "antigravity"
 cask "claude"
-cask "chatgpt"
 cask "google-gemini"
-
-# Phone access over Tailscale (see docs/guides/phone-access.md).
-brew "mosh"               # keeps the phone's session through network changes
-brew "herdr"
 
 # Data / messaging (local services run in Docker: see infra/compose.yaml)
 brew "libpq"              # Postgres client tools (keg-only: add $(brew --prefix libpq)/bin to PATH for psql)

@@ -90,22 +90,11 @@ preflight() {
 @test "preflight: everything in order passes, one ok line per check" {
   preflight
   [ "$status" -eq 0 ]
-  [ "${#lines[@]}" -eq 6 ]
+  [ "${#lines[@]}" -eq 5 ]
   [[ $output == *"ok    jj: identity set, signing configured"* ]] || false
   [[ $output != *agy:* && $output != *"codex profile"* ]] || false
   [[ $output != *FAIL* ]] || false
   [[ $output == *"claude: logged in to claude.ai (max)"* ]] || false
-}
-
-@test "preflight: rex is asked without autostart" {
-  preflight
-  grep -qx 'rex --autostart=false whoami --json' "$STUB_LOG"
-}
-
-@test "preflight: no Rex server fails" {
-  STUB_REX=down preflight
-  [ "$status" -eq 1 ]
-  [[ $output == *"FAIL  rex:"* ]] || false
 }
 
 @test "preflight: a key in the shell fails by name, and claude and codex still run without it" {
@@ -266,13 +255,12 @@ EOF
   [[ $output != *"codex profile"* ]] || false
 }
 
-@test "preflight: agy with its guard hook and Rex skill in place passes, an unrelated disabled hook too" {
+@test "preflight: agy with its guard hook in place passes, an unrelated disabled hook too" {
   agy_ready
   preflight
   [ "$status" -eq 0 ]
   [[ $output == *"ok    agy: guard hook registered"* ]] || false
-  [[ $output == *"ok    agy: rex-orchestrator skill linked to Claude's"* ]] || false
-  [ "${#lines[@]}" -eq 8 ]
+  [ "${#lines[@]}" -eq 6 ]
 }
 
 @test "preflight: an agy guard entry that is missing, disabled, unmatched or another command fails" {
@@ -326,19 +314,8 @@ EOF
   [[ $output == *"FAIL  agy: jq is missing"* ]] || false
 }
 
-@test "preflight: agy's Rex skill linked elsewhere fails, no Claude skill or no agy says nothing" {
+@test "preflight: without agy it skips agy checks" {
   agy_ready
-  rm "$HOME/.gemini/config/skills/rex-orchestrator"
-  ln -s "$HOME/elsewhere" "$HOME/.gemini/config/skills/rex-orchestrator"
-  preflight
-  [ "$status" -eq 1 ]
-  [[ $output == *"FAIL  agy: ~/.gemini/config/skills/rex-orchestrator does not link to Claude's skill"* ]] || false
-
-  rm "$HOME/.claude/skills/rex-orchestrator"
-  preflight
-  [ "$status" -eq 0 ]
-  [[ $output != *rex-orchestrator* ]] || false
-
   rm "$STUBS/agy"
   printf 'broken' >"$HOME/.gemini/config/hooks.json"
   preflight

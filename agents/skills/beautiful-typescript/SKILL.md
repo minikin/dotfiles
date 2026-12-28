@@ -55,7 +55,7 @@ Load the reference that matches the task:
 | Errors, async, cancellation, modules, public API, naming, immutability | `references/code.md` |
 | React components, state, effects, React 19, accessibility, performance | `references/react.md` |
 | Next.js App Router, Server Components, Server Functions, caching, data fetching | `references/nextjs.md` |
-| Vitest, fast-check, Playwright, Stryker, CRAP with `crapts` | `references/testing.md` |
+| Vitest, fast-check, Playwright, saboteur, CRAP with `crapts` | `references/testing.md` |
 | Biome rule names and the typescript-eslint rules Biome lacks | `references/lint.md` |
 | Reviewing a diff | `references/review.md` |
 
@@ -70,14 +70,15 @@ shipwright config at `.agents/shipwright.json`). Otherwise:
 ```bash
 npx tsc --noEmit
 npx biome check .                # or the project's ESLint run
+npx knip                         # unused files, exports, and dependencies
 npx vitest run --coverage --coverage.reporter=lcov
 npx @minikin_/crapts --coverage coverage/lcov.info --base <base> --fail-changed --threshold <N>
-npx stryker run --mutate "<changed file>:<first line>-<last line>"
+saboteur check --base <base>     # diff-only mutation testing (needs saboteur.toml)
 npx playwright test              # when user flows changed
 ```
 
-`<N>` is the CRAP threshold from the project config. crapts defaults to 30, so always pass
-the project's value. `<base>` is the revision the branch started from (`$SHIPWRIGHT_BASE`
+`<N>` is the CRAP threshold of the project, 15 when it names none. crapts defaults to 30, so always
+pass it. `<base>` is the revision the branch started from (`$SHIPWRIGHT_BASE`
 inside a shipwright gate). `references/testing.md` has the details and what each failure means.
 
 ## Review mode

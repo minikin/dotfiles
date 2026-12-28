@@ -65,30 +65,6 @@ setup() {
 astral-ruff
 astral-ty
 astral-uv
-aws-ai-ml
-aws-amplify
-aws-app-monetization
-aws-auth
-aws-billing-and-cost-management
-aws-cdk
-aws-cdk-blocks
-aws-cloudformation
-aws-compute
-aws-containers
-aws-database
-aws-deployment
-aws-iam
-aws-investigation
-aws-messaging-and-streaming
-aws-networking
-aws-observability
-aws-sdk-js-v3-usage
-aws-sdk-python-usage
-aws-sdk-swift-usage
-aws-security
-aws-serverless
-aws-storage
-aws-well-architected-review
 babysit-prs
 backend-development-api-design-principles
 backend-development-architecture-patterns
@@ -97,31 +73,25 @@ backend-development-event-store-design
 backend-development-microservices-patterns
 backend-development-projection-patterns
 backend-development-saga-orchestration
-backend-development-temporal-python-testing
 backend-development-workflow-orchestration-patterns
 beautiful-rust-review
 beautiful-typescript
+bombadil
+eng-writing
 frontend-design
 helm-gitops
 kubernetes-skill
 node
-open-code-review
 property-based-testing
-refactor-module
 review-prs
 rust-async-patterns
 rust-best-practices
 security-audit
 shipwright
 terraform-skill
-terraform-style-guide
 terraform-test
-tob-rust-review
-ui-ux-pro-max
 vercel-react-best-practices
-visual-pr
 web-design-guidelines
-webapp-testing
 EOF
 )
   got=$(cd "$REPO_ROOT/agents/skills" && for d in */; do echo "${d%/}"; done | LC_ALL=C sort)
@@ -175,7 +145,7 @@ EOF
       "$REPO_ROOT/agents/surface.json" >/dev/null ||
       { echo "plugin $id is uninstalled or not in keep_enabled but marked claude: plugin"; return 1; }
   done < <(sed -n 's/^claude: plugin //p' "$REPO_ROOT"/agents/skills/*/PROVENANCE.md | sort -u)
-  [ "$n" -eq 4 ]
+  [ "$n" -eq 1 ]
   grep -qx 'claude: plugin frontend-design@claude-plugins-official' "$REPO_ROOT/agents/skills/frontend-design/PROVENANCE.md"
 }
 
@@ -210,22 +180,4 @@ EOF
   [[ $output == *'vendor/SKILL.md:2: email address'* ]] || false
   [[ $output == *'aws-demo/notes.md:1: absolute home path'* ]] || false
   [[ $output != *'aws-demo/SKILL.md'* ]] || false
-}
-
-@test "gitleaks allows each vendored placeholder only in the exact file that carries it" {
-  command -v gitleaks >/dev/null || skip "gitleaks not installed"
-  for src in agents/skills/aws-iam/references/aws-iam-policy-generation.md \
-    agents/skills/aws-amplify/references/access-control.md \
-    agents/skills/aws-amplify/references/backend-local-dev-server.md \
-    agents/skills/aws-observability/references/cloudwatch-omni/context-graph.md; do
-    repo="$BATS_TEST_TMPDIR/gl-${src//\//_}"
-    mkdir -p "$repo/$(dirname "$src")" "$repo/agents/skills/aws-demo"
-    cp "$REPO_ROOT/$src" "$repo/$src"
-    cd "$repo"
-    run gitleaks dir . --config "$REPO_ROOT/.gitleaks.toml" --no-banner
-    [ "$status" -eq 0 ] || { echo "flagged in place: $src"; return 1; }
-    cp "$REPO_ROOT/$src" "$repo/agents/skills/aws-demo/SKILL.md"
-    run gitleaks dir . --config "$REPO_ROOT/.gitleaks.toml" --no-banner
-    [ "$status" -ne 0 ] || { echo "allowed outside its file: $src"; return 1; }
-  done
 }

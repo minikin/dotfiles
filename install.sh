@@ -28,20 +28,6 @@ OS=${DOTFILES_OS:-$OSTYPE}
 if [[ $OS != darwin* ]] && (( SHOTTR )); then
   echo "skip --shottr: macOS only"; SHOTTR=0
 fi
-T3_THEME=${DOTFILES_T3_THEME:-}
-if [[ -n $T3_THEME ]]; then
-  case $T3_THEME in
-    t3-code|t3-chat|grove|ocean|ember|iris) ;;
-    *)
-      if [[ $T3_THEME =~ ^[a-z0-9][a-z0-9-]{0,47}$ && -f $REPO/t3/themes/$T3_THEME.json ]]; then
-        :
-      else
-        echo "!! unknown DOTFILES_T3_THEME: $T3_THEME (expected a theme in t3/themes/, such as env-local-primary or ink-meridian-primary, or a built-in T3 theme)" >&2
-        exit 2
-      fi
-      ;;
-  esac
-fi
 
 # Shared external drive (see docs/guides/external-ssd.md). An unset variable keeps the value saved
 # in ~/.config/dotfiles/config, an empty one clears it.
@@ -234,11 +220,6 @@ if (( BREW )); then
 fi
 
 echo "== symlinks"
-# ghostty/config left the repo. Remove only the link an older run made to it, never a user's own file.
-OLD_GHOSTTY=$HOME/.config/ghostty/config
-if [[ -L $OLD_GHOSTTY && $(readlink "$OLD_GHOSTTY") == "$REPO/ghostty/config" ]]; then
-  run rm "$OLD_GHOSTTY"
-fi
 link zsh/zshrc                "$HOME/.zshrc"
 link zsh/jj.zsh               "$HOME/.config/zsh/jj.zsh"
 link zsh/sign.zsh             "$HOME/.config/zsh/sign.zsh"
@@ -246,7 +227,6 @@ link zsh/infra.zsh            "$HOME/.config/zsh/infra.zsh"
 link zsh/navi.zsh             "$HOME/.config/zsh/navi.zsh"
 link zsh/reload.zsh           "$HOME/.config/zsh/reload.zsh"
 link zsh/remote.zsh           "$HOME/.config/zsh/remote.zsh"
-link zsh/rex.zsh              "$HOME/.config/zsh/rex.zsh"
 link zsh/ssd.zsh              "$HOME/.config/zsh/ssd.zsh"
 link navi                     "$HOME/.local/share/navi/cheats/dotfiles"
 link infra/compose.yaml       "$HOME/.config/devinfra/compose.yaml"
@@ -264,20 +244,12 @@ link agents/AGENTS.md         "$HOME/.config/dotfiles/AGENTS.md"   # agy include
 while IFS=$'\t' read -r skill_src skill_dest; do
   link_skill "$skill_src" "$skill_dest"
 done < <(bash "$REPO/scripts/skill-links.sh" "$REPO")
-link agents/shipwright/hooks/dispatch.sh "$HOME/.config/dotfiles/shipwright-hook.sh"
-link agents/shipwright/hooks/common.sh "$HOME/.config/dotfiles/shipwright-common.sh"
-link bin/shipwright "$HOME/.local/bin/shipwright"
 link agy/GEMINI.md            "$HOME/.gemini/GEMINI.md"
 link agy/guard-agents.zsh     "$HOME/.gemini/config/hooks/dotfiles-guard-agents.zsh"
-link cursor/dotfiles-shared-rules.mdc "$HOME/.cursor/rules/dotfiles-shared-rules.mdc"
 link bin/agent-preflight      "$HOME/.local/bin/agent-preflight"
 link bin/dotfiles-update      "$HOME/.local/bin/dotfiles-update"
 link bin/devvm                "$HOME/.local/bin/devvm"
-link bin/t3-server-setup      "$HOME/.local/bin/t3-server-setup"
 link bin/gh                   "$HOME/.local/bin/gh"
-# Fleet signer for M5-PRO (launchd agent, Keychain). Unused elsewhere. Its own name keeps it from
-# replacing another host's ssh-sign-keychain.
-link bin/ssh-sign-fleet       "$HOME/.config/git/ssh-sign-fleet"
 
 echo "== .zprofile (append mise shims line if missing)"
 if ! grep -qs 'mise activate zsh --shims' "$HOME/.zprofile"; then
@@ -322,7 +294,7 @@ echo "== external SSD (DOTFILES_SSD_DIR)"
 if [[ -z $SSD_DIR ]]; then
   echo "skip no DOTFILES_SSD_DIR"
 elif ! is_mounted "$SSD_DIR"; then
-  echo "warn $SSD_DIR is not mounted: new T3 worktrees fail until it is, CARGO_HOME falls back to ~/.cargo" >&2
+  echo "warn $SSD_DIR is not mounted: CARGO_HOME falls back to ~/.cargo" >&2
 else
   for d in worktrees cargo-home; do
     if [[ -d $SSD_DIR/$d ]]; then echo "ok   $SSD_DIR/$d"; else run mkdir -p "$SSD_DIR/$d"; fi
@@ -392,31 +364,38 @@ else
   replace_if_changed "$SETTINGS" "$tmp"
 fi
 
-echo "== Codex hooks (merge, keeping existing event entries and their order)"
-CODEX_HOOKS=$HOME/.codex/hooks.json
-if (( DRY )); then
-  echo "+ merge codex/hooks.fragment.json into $CODEX_HOOKS"
-else
-  mkdir -p "${CODEX_HOOKS%/*}"
-  if [[ -e $CODEX_HOOKS || -L $CODEX_HOOKS ]] && [[ ! -f $CODEX_HOOKS ]]; then
-    echo "Codex hooks merge failed: $CODEX_HOOKS is not a regular file" >&2
-    exit 1
-  fi
-  tmp=$(merge_tmp "$CODEX_HOOKS")
-  # Preserve offsets of existing hooks because Codex trust is tied to their positions.
-  jq -n --slurpfile cur <(if [[ -f $CODEX_HOOKS ]]; then cat "$CODEX_HOOKS"; fi) \
-    --slurpfile add "$REPO/codex/hooks.fragment.json" '
-    (if $cur == [] then {} else $cur[0] end) as $c
-    | if ($c | type) != "object" or ($c.hooks // {} | type) != "object" then
-        error("expected a hooks object")
-      else $c end
-    | reduce ($add[0].hooks | to_entries[]) as $e (.;
-        .hooks[$e.key] = (reduce $e.value[] as $entry ((.hooks[$e.key] // []);
-          if any(.[]; . == $entry) then . else . + [$entry] end)))
-  ' >"$tmp" || { rm -f "$tmp"; echo "Codex hooks merge failed. $CODEX_HOOKS untouched" >&2; exit 1; }
-  replace_if_changed "$CODEX_HOOKS" "$tmp"
-fi
-echo "In Codex, run /hooks to review and trust the Shipwright hooks."
+# Shipwright used to install hooks and a CLI. The merge above only adds, so its old entries would
+# stay in the settings and call a missing script on every tool call.
+retire_shipwright() {
+  local file link target tmp
+  for file in "$SETTINGS" "$HOME/.codex/hooks.json"; do
+    if [[ ! -f $file ]] || ! grep -qF '/shipwright-hook.sh' "$file"; then continue; fi
+    if (( DRY )); then echo "+ remove the old Shipwright hooks from $file"; continue; fi
+    tmp=$(merge_tmp "$file")
+    jq '.hooks |= (map_values(map(
+          if any(.hooks[]?; (.command // "") | endswith("/shipwright-hook.sh")) then
+            .hooks |= map(select((.command // "") | endswith("/shipwright-hook.sh") | not))
+            | select(.hooks != [])
+          else . end)) | with_entries(select(.value != [])))' "$file" >"$tmp" ||
+      { rm -f "$tmp"; echo "cannot remove the old Shipwright hooks; $file untouched" >&2; exit 1; }
+    replace_if_changed "$file" "$tmp"
+  done
+  for link in "$HOME/.local/bin/shipwright" "$HOME/.config/dotfiles/shipwright-hook.sh" \
+    "$HOME/.config/dotfiles/shipwright-common.sh" \
+    "$HOME/.config/zsh/rex.zsh" "$HOME/.local/bin/t3-server-setup" \
+    "$HOME/.config/git/ssh-sign-fleet" "$HOME/.cursor/rules/dotfiles-shared-rules.mdc" \
+    "$HOME/.config/ghostty/config"; do
+    target=$(readlink "$link" 2>/dev/null) || continue
+    case $target in
+      */bin/shipwright | */agents/shipwright/hooks/*.sh | \
+      */zsh/rex.zsh | */bin/t3-server-setup | */bin/ssh-sign-fleet | \
+      */cursor/dotfiles-shared-rules.mdc | */ghostty/config) run rm "$link" ;;
+    esac
+  done
+}
+
+echo "== old Shipwright hooks and links (removed if present)"
+retire_shipwright
 
 merge_agy_hooks() {
   local dest=$1 tmp
@@ -435,323 +414,12 @@ merge_agy_hooks() {
   replace_if_changed "$dest" "$tmp"
 }
 
-ensure_agy_entries() {
-  local src_dir=$1 dest=$2 entry_path=$3 tmp
-  if [[ -d $src_dir && ! -e $dest && ! -L $dest ]]; then
-    if (( DRY )); then
-      echo "+ write $dest"
-    else
-      command -v jq >/dev/null || { echo "jq is required — run: brew bundle" >&2; exit 1; }
-      mkdir -p "${dest%/*}"
-      tmp=$(merge_tmp "$dest")
-      if ! jq -nc --arg p "$entry_path" '{entries:[{path:$p}]}' > "$tmp"; then
-        rm -f "$tmp"; echo "failed to write $dest" >&2; exit 1
-      fi
-      chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$tmp"
-      mv "$tmp" "$dest"
-      echo "ok   $dest created"
-    fi
-  elif [[ -L $dest && ! -e $dest ]]; then
-    echo "skip $dest (broken symlink)"
-  elif [[ -e $dest ]]; then
-    echo "ok   $dest"
-  fi
-}
-
-link_t3_config() {
-  local src=$1 dst=$2
-  if [[ -e $dst && ! -L $dst ]]; then
-    echo "skip $dst (provider-specific file)"
-  else
-    link_to "$src" "$dst"
-  fi
-}
-
 echo "== agy hooks (merge; the dotfiles hook's entry is replaced whole, every other named hook stays)"
 merge_agy_hooks "$HOME/.gemini/config/hooks.json"
 
-echo "== T3 Code Antigravity provider config (skills, plugins)"
-AGY_CONFIG=$HOME/.gemini/config
-ensure_agy_entries "$HOME/.agents/skills" "$AGY_CONFIG/skills.json"  "$HOME/.agents/skills"
-ensure_agy_entries "$AGY_CONFIG/plugins"  "$AGY_CONFIG/plugins.json" "$AGY_CONFIG/plugins"
-T3_AGY_DIR=$HOME/.t3/userdata/providers/antigravity
-if [[ -d $T3_AGY_DIR ]]; then
-  # Skip hooks/hooks.json in T3 profiles: a non-empty hooks.json disables T3's Antigravity text generation.
-  for prof in "$T3_AGY_DIR"/*; do
-    [[ -d $prof/config ]] || continue
-    if [[ -f $AGY_CONFIG/skills.json ]] || { (( DRY )) && [[ -d $HOME/.agents/skills ]]; }; then
-      link_t3_config "$AGY_CONFIG/skills.json" "$prof/config/skills.json"
-    fi
-    if [[ -f $AGY_CONFIG/plugins.json ]] || { (( DRY )) && [[ -d $AGY_CONFIG/plugins ]]; }; then
-      link_t3_config "$AGY_CONFIG/plugins.json" "$prof/config/plugins.json"
-    fi
-  done
-fi
-
-install_t3_theme() {
-  local src=$1 dest=$2 env_id=$3 tmp mode bak
-  bak=$(backup_path "$dest")
-  if (( DRY )); then
-    if [[ -L $dest || -d $dest ]]; then
-      echo "+ mv $dest $bak"
-      echo "+ write $dest"
-    elif [[ ! -e $dest ]]; then
-      echo "+ write $dest"
-    elif [[ -f $dest ]]; then
-      if [[ -n $env_id ]]; then
-        if sed "s/00000000-0000-0000-0000-000000000000/$env_id/g" "$src" | cmp -s "$dest" - 2>/dev/null; then
-          echo "ok   $dest (unchanged)"
-        else
-          echo "+ update $dest (backup: $bak)"
-        fi
-      elif cmp -s "$dest" "$src" 2>/dev/null; then
-        echo "ok   $dest (unchanged)"
-      else
-        echo "+ update $dest (backup: $bak)"
-      fi
-    else
-      echo "+ mv $dest $bak"
-      echo "+ write $dest"
-    fi
-    return
-  fi
-
-  [[ -e $HOME/.t3/userdata || -L $HOME/.t3/userdata ]] || { mkdir -p "$HOME/.t3" && mkdir -m 700 "$HOME/.t3/userdata"; }
-  mkdir -p "${dest%/*}"
-  tmp=$(merge_tmp "$dest")
-  if [[ -n $env_id ]]; then
-    sed "s/00000000-0000-0000-0000-000000000000/$env_id/g" "$src" > "$tmp"
-  else
-    cat "$src" > "$tmp"
-  fi
-  # T3 opens theme JSON files with O_NOFOLLOW, so install regular copies instead of symlinks.
-  if [[ -L $dest || -d $dest ]]; then
-    chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$tmp"
-    mv "$dest" "$bak"
-    mv "$tmp" "$dest"
-    echo "ok   $dest created (backup: $bak)"
-  elif [[ -f $dest ]]; then
-    mode=$(stat -f %Lp "$dest" 2>/dev/null) || mode=$(stat -c %a "$dest" 2>/dev/null) ||
-      { rm -f "$tmp"; echo "cannot read the mode of $dest; it is untouched" >&2; exit 1; }
-    chmod "$mode" "$tmp"
-    if cmp -s "$dest" "$tmp"; then
-      rm -f "$tmp"
-      echo "ok   $dest (unchanged)"
-    else
-      cp "$dest" "$bak"
-      chmod "$mode" "$bak"
-      mv "$tmp" "$dest"
-      echo "ok   $dest updated (backup: $bak)"
-    fi
-  elif [[ -e $dest ]]; then
-    chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$tmp"
-    mv "$dest" "$bak"
-    mv "$tmp" "$dest"
-    echo "ok   $dest created (backup: $bak)"
-  else
-    chmod "$(printf '%o' $(( 0666 & ~$(umask) )))" "$tmp"
-    mv "$tmp" "$dest"
-    echo "ok   $dest created"
-  fi
-}
-
-merge_t3_json() {
-  local src_label=$1 dest=$2 strict=$3 err_kind=$4 filter=$5
-  shift 5
-  if (( DRY )); then
-    echo "+ merge $src_label into $dest"
-    return 0
-  fi
-  if [[ ( -e $dest || -L $dest ) && ( ! -f $dest || -L $dest ) ]]; then
-    if (( strict )); then
-      echo "T3 settings merge failed: $dest is not a regular file" >&2
-      exit 1
-    fi
-    echo "warn skip $dest: not a regular file" >&2
-    return 0
-  fi
-  command -v jq >/dev/null || { echo "jq is required — run: brew bundle" >&2; exit 1; }
-  [[ -e ${dest%/*} || -L ${dest%/*} ]] || { mkdir -p "$HOME/.t3" && mkdir -m 700 "${dest%/*}"; }
-  mkdir -p "${dest%/*}"
-  local tmp jq_src
-  tmp=$(merge_tmp "$dest")
-  jq_src=(--argjson cur '[]')
-  [[ -f $dest ]] && jq_src=(--slurpfile cur "$dest")
-  if jq -n "${jq_src[@]}" "$@" "$filter" > "$tmp" 2>/dev/null; then
-    replace_if_changed "$dest" "$tmp"
-  elif (( strict )); then
-    rm -f "$tmp"
-    echo "T3 settings merge failed: $dest untouched" >&2
-    exit 1
-  else
-    rm -f "$tmp"
-    echo "warn skip $dest: not a valid $err_kind, leaving untouched" >&2
-  fi
-}
-
-echo "== T3 Code config and themes"
-t3_base_obstructed=''
-for t3_p in "$HOME/.t3" "$HOME/.t3/userdata"; do
-  if [[ ( -e $t3_p || -L $t3_p ) && ! -d $t3_p ]]; then
-    t3_base_obstructed=$t3_p
-    break
-  fi
-done
-if [[ -n $t3_base_obstructed ]]; then
-  echo "warn skip T3 Code config: $t3_base_obstructed is not a directory" >&2
-  [[ -n $T3_THEME ]] && exit 1
-else
-  t3_themes_obstructed=0
-  t3_themes_dir=$HOME/.t3/userdata/themes
-  if [[ ( -e $t3_themes_dir || -L $t3_themes_dir ) && ! -d $t3_themes_dir ]]; then
-    echo "warn skip T3 themes: $t3_themes_dir is not a directory" >&2
-    [[ -n $T3_THEME ]] && exit 1
-    t3_themes_obstructed=1
-  else
-    t3_env_id=''
-    t3_env_file=$HOME/.t3/userdata/environment-id
-    if [[ -f $t3_env_file && ! -L $t3_env_file ]]; then
-      t3_env_id=$(head -c 128 "$t3_env_file" 2>/dev/null | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' || true)
-      [[ $t3_env_id =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]] || t3_env_id=''
-    fi
-    for theme_src in "$REPO"/t3/themes/*.json; do
-      [[ -f $theme_src ]] || continue
-      install_t3_theme "$theme_src" "$t3_themes_dir/${theme_src##*/}" "$t3_env_id"
-    done
-    if (( ! DRY )) && [[ -z $t3_env_id ]]; then
-      echo "note $t3_env_file not found yet (re-run ./install.sh after starting T3 Code once to stamp local host ID)"
-    fi
-  fi
-
-  want_t3_theme=$T3_THEME
-  t3_only_if_unset=0
-  if [[ -z $want_t3_theme && $OS != darwin* ]] && (( ! t3_themes_obstructed )) &&
-     [[ ! -e $HOME/.t3/userdata/desktop-settings.json && ! -L $HOME/.t3/userdata/desktop-settings.json ]]; then
-    want_t3_theme='env-remote'
-    t3_only_if_unset=1
-  fi
-  T3_SETTINGS=$HOME/.t3/userdata/settings.json
-  t3_strict=0
-  [[ -n $T3_THEME ]] && t3_strict=1
-  t3_legacy_favs='[]'
-  if (( ! DRY )) && [[ -f $HOME/.t3/userdata/client-settings.json && ! -L $HOME/.t3/userdata/client-settings.json ]]; then
-    t3_legacy_favs=$(jq -cs 'if length == 1 and (.[0] | type) == "object" and (.[0].favorites | type) == "array" then .[0].favorites else [] end' "$HOME/.t3/userdata/client-settings.json" 2>/dev/null) || t3_legacy_favs='[]'
-    [[ -n $t3_legacy_favs ]] || t3_legacy_favs='[]'
-  fi
-  t3_settings_filter=$(cat <<'JQ'
-    def merge_favs($pinned; $existing):
-      reduce ($pinned + (if ($existing | type) == "array" then
-        [ $existing[] | select((type == "object") and ((.provider | type) == "string") and ((.model | type) == "string")) ]
-      else [] end))[] as $f (
-        [];
-        if any(.[]; .provider == $f.provider and .model == $f.model) then . else . + [$f] end
-      );
-    if ($cur | length) == 0 then {}
-    elif ($cur | length) == 1 and ($cur[0] | type) == "object" then $cur[0]
-    else error("settings.json is not a JSON object")
-    end
-    | . as $c
-    | ($c * $add[0])
-    | if (($add[0].favorites // []) | length) > 0 then
-        .favorites = merge_favs($add[0].favorites; (if ($c.favorites | type) == "array" then $c.favorites else $legacy_favs end))
-      else .
-      end
-    | if ($add[0].defaultAppearance // "") == "" then .
-      elif ($c.defaultAppearance // "") == $add[0].defaultAppearance
-         and (($c.defaultAppearanceSetAt | type) == "string")
-         and (($c.defaultAppearanceSetAt | length) > 0)
-      then .
-      else . + {defaultAppearanceSetAt: (now | todateiso8601)}
-      end
-    | if $theme == "" then .
-      elif $only_unset == 1 and ((.defaultTheme | type) == "string") and ((.defaultTheme | length) > 0) then .
-      elif (.defaultTheme // "") == $theme then .
-      else . + {defaultTheme: $theme, defaultThemeSetAt: (now | todateiso8601)}
-      end
-    | if $worktrees == "" then . else .worktreesDirectory = $worktrees end
-JQ
-)
-  if (( DRY )) && [[ -n $SSD_DIR ]]; then echo "+ set worktreesDirectory=$SSD_DIR/worktrees in $T3_SETTINGS"; fi
-  merge_t3_json "t3/settings.fragment.json" "$T3_SETTINGS" "$t3_strict" "JSON object" "$t3_settings_filter" \
-    --slurpfile add "$REPO/t3/settings.fragment.json" \
-    --arg worktrees "${SSD_DIR:+$SSD_DIR/worktrees}" \
-    --arg theme "$want_t3_theme" \
-    --argjson only_unset "$t3_only_if_unset" \
-    --argjson legacy_favs "$t3_legacy_favs"
-  if (( DRY )) && [[ -n $want_t3_theme ]]; then
-    if (( t3_only_if_unset )); then
-      echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS (when unset)"
-    else
-      echo "+ merge defaultTheme=$want_t3_theme into $T3_SETTINGS"
-    fi
-  fi
-
-  T3_CLIENT_SETTINGS=$HOME/.t3/userdata/client-settings.json
-  if [[ $OS == darwin* || -e $HOME/.t3/userdata/desktop-settings.json || -e $T3_CLIENT_SETTINGS ]]; then
-    t3_client_filter=$(cat <<'JQ'
-      def tokens: [.term] + (.aliases // []);
-      def norm_tok: sub("^\\s+"; "") | sub("\\s+$"; "") | ascii_downcase;
-      (if ($cur | length) == 0 then {}
-       elif ($cur | length) == 1 and ($cur[0] | type) == "object" then $cur[0]
-       else error("client-settings.json is not a JSON object")
-       end) as $c
-      | $add[0] as $a
-      | ($c.speechCustomWords // []) as $local
-      | ($c * $a)
-      | .speechCustomWords = (
-          # T3 normalizes Unicode tokens. jq's ASCII case folding is safe only for ASCII.
-          if any(($local + $a.speechCustomWords)[] | tokens[]; test("[^\\x00-\\x7F]")) then $local
-          else ($a.speechCustomWords | map(tokens[] | norm_tok)) as $reserved
-          | ($local | map(select((tokens | map(norm_tok) - $reserved | length) == (tokens | length)))) as $kept
-          | ($a.speechCustomWords + $kept) as $merged
-          | if ($merged | length) <= 100 then $merged else $local end
-          end
-        )
-JQ
-)
-    merge_t3_json "t3/client-settings.fragment.json" "$T3_CLIENT_SETTINGS" 0 "JSON object" "$t3_client_filter" \
-      --slurpfile add "$REPO/t3/client-settings.fragment.json"
-  fi
-
-  T3_KEYBINDINGS=$HOME/.t3/userdata/keybindings.json
-  if [[ $OS == darwin* || -e $HOME/.t3/userdata/desktop-settings.json || -e $T3_KEYBINDINGS || -L $T3_KEYBINDINGS ]]; then
-    t3_kb_filter=$(cat <<'JQ'
-      (if ($cur | length) == 0 then []
-       elif ($cur | length) == 1 and ($cur[0] | type) == "array" then $cur[0]
-       else error("keybindings.json is not a JSON array")
-       end) as $c
-      | $add[0] as $a
-      | ($a | map(.command) | unique) as $cmds
-      | [ $c[] | select((type == "object") and ((.command | type) == "string") and ([.command] - $cmds | length) == 1) ] + $a
-      | if length > 256 then error("exceeds 256 keybindings") else . end
-JQ
-)
-    merge_t3_json "t3/keybindings.fragment.json" "$T3_KEYBINDINGS" 0 "JSON array" "$t3_kb_filter" \
-      --slurpfile add "$REPO/t3/keybindings.fragment.json"
-  fi
-fi
-
-echo "== Rex orchestrator skill for agy (the source Claude's skill links to)"
-REX_SKILL=$HOME/.claude/skills/rex-orchestrator
-if [[ -d $REX_SKILL ]]; then
-  link_to "$(cd "$REX_SKILL" && pwd -P)" "$HOME/.gemini/config/skills/rex-orchestrator"
-else
-  echo "skip $REX_SKILL not found: agy gets no rex-orchestrator skill"
-fi
 for old in "$HOME/Desktop/antigravity-instructions.md" "$HOME/.gemini/SUBSCRIPTION-AGENTS.md"; do
   [[ -e $old ]] && echo "note $old is no longer loaded by agy. Remove it once agy quotes the shared rules marker (docs/guides/agent-rules.md)."
 done
-
-echo "== Rex skill and hooks (rex skill setup)"
-# rex is on PATH only inside Rex, so fall back to the CLI the Rex server keeps in Application Support.
-REX_BIN=${DOTFILES_REX_BIN-$(command -v rex || echo "$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex")}
-if [[ -z $REX_BIN || ! -x $REX_BIN ]]; then
-  echo "skip rex not found: open Rex once, then re-run install.sh"
-elif (( DRY )); then
-  echo "+ rex skill setup"
-else
-  "$REX_BIN" skill setup || echo "warn rex skill setup failed: run it by hand" >&2
-fi
 
 echo "== identity (local only: ~/.config/jj/conf.d/identity.toml — never in this repo)"
 IDENTITY=$HOME/.config/jj/conf.d/identity.toml

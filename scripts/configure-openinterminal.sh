@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Configure OpenInTerminal on macOS: bootstrap the app once when its group container or
-# AppleScript helpers are missing, set Zed as the default editor and put it on the top level of
+# AppleScript helpers are missing, set Zed as the default editor on the top level of
 # Finder's context menu (no submenu), and request enabling its FinderSync extension.
 # Safe to re-run. Usage: ./scripts/configure-openinterminal.sh [--dry-run] | --help
 set -euo pipefail

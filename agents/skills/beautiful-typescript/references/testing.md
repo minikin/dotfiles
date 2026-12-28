@@ -4,8 +4,8 @@ Read this when you write tests, run the CRAP or mutation gates, or judge test qu
 a review.
 
 Sources: Vitest docs (https://vitest.dev), fast-check docs (https://fast-check.dev),
-Playwright docs, "Best Practices" (https://playwright.dev/docs/best-practices), Stryker
-docs (https://stryker-mutator.io/docs/stryker-js/), crapts docs
+Playwright docs, "Best Practices" (https://playwright.dev/docs/best-practices), saboteur
+(https://github.com/minikin/saboteur), crapts docs
 (https://github.com/minikin/cargo-crap/tree/main/docs/crapts).
 
 Use the project's runner and scripts. The commands below are defaults for a project
@@ -99,37 +99,33 @@ npx vitest run --coverage --coverage.reporter=lcov
 npx @minikin_/crapts --coverage coverage/lcov.info --base <base> --fail-changed --threshold <N>
 ```
 
-- `<N>` comes from the project config (`crap_threshold` in `.agents/shipwright.json`, or
-  `threshold` in `.crapts.toml`). crapts's own default is 30, so pass the project value.
+- `<N>` comes from the project's own gate command or from `threshold` in `.crapts.toml`. crapts's
+  own default is 30, so pass the value.
   A function fails when its score is strictly above `N`.
 - `<base>` is the revision the branch started from (`$SHIPWRIGHT_BASE` inside a shipwright
   gate). Untouched old code never blocks.
 - `--fail-changed` fails a new function above `N` and an edit that makes a function worse.
   It passes an edited function that stays above `N` without getting worse (verdict `over`
-  in the `changed` block of `--format json`). A gate that holds every edited function to
-  `N`, as shipwright does, fails on verdicts `fail` and `over` from that JSON report.
+  in the `changed` block of `--format json`). To hold every edited function to `N`, as
+  shipwright does, set `fail-changed-over = true` in `.crapts.toml`.
 - Fix a failing function by testing its branches or by splitting it into smaller
   functions with one job each. Raising the threshold or adding an `--allow` or `allow`
   entry needs owner approval.
 - Flags change between versions. Run `npx @minikin_/crapts --help` for the installed
   version, and `--print-config` to see which settings came from `.crapts.toml`.
 
-## Mutation testing with Stryker, on changed code
+## Mutation testing with saboteur, on changed code
 
 Coverage says a line ran. Mutation testing says a test would notice if it were wrong.
 
 ```bash
-npx stryker run --mutate "src/billing/transfer.ts:12-48,src/billing/fees.ts:5-30"
+saboteur check --base <base> --plan "$SHIPWRIGHT_OUT/plan.json" --out "$SHIPWRIGHT_OUT/mutation.json"
 ```
 
-- Mutate only the lines the change touched. Stryker accepts a line range after the file
-  path. `--incremental` reuses results across runs.
-- Use the runner plugin for the project's test runner (`@stryker-mutator/vitest-runner`
-  for Vitest).
+- Use `saboteur` (with `examples/typescript.toml` committed as `saboteur.toml` on the
+  target branch) so only lines changed in the diff are mutated.
 - A surviving mutant is a missing assertion. Kill it with a test that checks the
   behavior the mutant changed. When a survivor shows a missing invariant, prefer a
   property test.
-- An equivalent or unreachable mutant may be excluded with
-  `// Stryker disable next-line <mutator>: <reason>`. Exclusions need a reason and owner
-  approval.
+- Exclusions for equivalent or unreachable mutants need a reason and owner approval.
 - Rerun the CRAP gate after adding tests or splitting functions.

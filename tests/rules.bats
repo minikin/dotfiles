@@ -24,14 +24,6 @@ MARKER='Shared rules marker: agents-rules-3f9c2a71'
   done
 }
 
-@test "rules: cursor/dotfiles-shared-rules.mdc applies globally and enforces operator authorship and PR assignee" {
-  local f="$REPO_ROOT/cursor/dotfiles-shared-rules.mdc"
-  [ -f "$f" ]
-  grep -qF 'alwaysApply: true' "$f"
-  grep -qF 'Co-Authored-By:' "$f"
-  grep -qF -- '--assignee @me' "$f"
-}
-
 @test "rules: the shared file names no tool-only feature outside the Codex section" {
   run sed '/^## Codex only/,$d' "$(SHARED)"
   [[ $output != *AskUserQuestion* ]] || false
@@ -61,10 +53,11 @@ MARKER='Shared rules marker: agents-rules-3f9c2a71'
   [ "$status" -eq 0 ]
 }
 
-@test "rules: push to main, merge, tag and publish are OK-gated in the shared file and banned only in agy's part" {
-  ! grep -qE 'Never (push to main|merge)' "$(SHARED)" || false
-  grep -qF 'Push to main, merge, tag or publish only when I ask for that exact action.' "$(SHARED)"
-  grep -qF 'Never push to main. Never merge, tag or publish.' "$REPO_ROOT/agy/GEMINI.md"
+@test "rules: direct push/force-push to main, tag and publish are banned without OK, while owned PRs drive through merge" {
+  grep -qF "Never push directly to \`main\` (or the repo's default branch), never force-push any branch, and" "$(SHARED)"
+  grep -qF 'Once you open a non-draft PR on a feature branch (or I assign a PR babysitting task), you own' "$(SHARED)"
+  grep -qF "Never push directly to \`main\` (or the repo's default branch), never force-push any branch, and" "$REPO_ROOT/agy/GEMINI.md"
+  ! grep -qF 'Never merge' "$REPO_ROOT/agents/skills/babysit-prs/SKILL.md" || false
 }
 
 @test "rules: the repo's CLAUDE.md imports the repo's AGENTS.md and holds no rules of its own" {

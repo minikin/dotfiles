@@ -216,7 +216,7 @@ PY
 {"version": 3, "skills": {"node": {"source": "a"}, "frontend-design": {"source": "b"},
   "vercel-react-best-practices": {"source": "c"}, "pufferlib": {"source": "d"}}, "dismissed": {}}
 EOF
-  printf '{"aws-iam": {"version": "v3"}, "aws-not-vendored": {"version": "v3"}}\n' >"$HOME/.agents/skills/.aws-cli-skills.lock"
+  printf '{"node": {"version": "v3"}, "aws-not-vendored": {"version": "v3"}}\n' >"$HOME/.agents/skills/.aws-cli-skills.lock"
   export DOTFILES_SURFACE_HOST=op
   run python3 "$SCRIPT" --dry-run
   [ "$status" -eq 0 ]

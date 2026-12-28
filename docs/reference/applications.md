@@ -10,7 +10,7 @@ Install status tags:
 - `MAS`: Mac App Store app (`mas install <id>` after signing into the App Store app).
 - `Manual`: direct vendor download with no Homebrew Cask or Mac App Store package.
 
-## Actively used apps (33)
+## Actively used apps (31)
 
 | App | Bundle ID | Status | Install command or source | Setup notes |
 |---|---|---|---|---|
@@ -18,10 +18,9 @@ Install status tags:
 | **Antigravity** | `com.google.antigravity` | `Brewfile` | `cask "antigravity"` (`https://antigravity.google/product/antigravity-2`) | Sign into Google account. Installs CLI at `~/.local/bin/agy`. |
 | **Antinote** | `com.chabomakers.Antinote` | `Brew cask` | `brew install --cask antinote` (`https://antinote.io/`) | Paid license or trial activation, Sparkle updates. |
 | **AppCleaner** | `net.freemacsoft.AppCleaner` | `Brew cask` | `brew install --cask appcleaner` (`https://freemacsoft.net/appcleaner/`) | Freeware, no account needed. |
-| **ChatGPT** | `com.openai.codex` | `Brewfile` | `cask "chatgpt"` (`https://chatgpt.com/`) | Sign into ChatGPT account, optional global shortcut. |
 | **Claude** | `com.anthropic.claudefordesktop` | `Brewfile` | `cask "claude"` (`https://claude.com/download`) | Sign into Claude account. |
-| **CleanShot X** | `pl.maketheweb.cleanshotx` | `Brewfile` | `cask "cleanshot"` (`https://cleanshot.com/`) | Paid license key, grant Screen Recording and Accessibility permissions. |
 | **Clop** | `com.lowtechguys.Clop` | `Brewfile` | `cask "clop"` (`https://lowtechguys.com/clop/`) | Optional Pro license, grant Accessibility and Automation permissions, links `~/.local/bin/clop`. |
+| **EasyCLIProxyAPI** | `-` | `Manual` | `https://github.com/router-for-me/EasyCLIProxyAPI/releases` | macOS: download `EasyCLIProxyAPI-v*-Darwin-aarch64.dmg` and drag to `/Applications`. Linux server: download `EasyCLIProxyAPI-web-v*-Linux-<arch>.tar.gz`, run under `systemd` bound to `127.0.0.1` or Tailscale, and open the WebUI over Tailscale or `ssh -L`. |
 | **FluxMarkdown** | `com.xykong.Markdown` | `Brewfile` | `cask "xykong/tap/flux-markdown"` (`https://github.com/xykong/flux-markdown/releases`) | Enable QuickLook preview extension. If previews break, run Help, Repair Quick Look. |
 | **Gemini** | `com.google.GeminiMacOS` | `Brewfile` | `cask "google-gemini"` (`https://gemini.google/`) | Sign into Google account. |
 | **GitHub Desktop** | `com.github.GitHubClient` | `Brewfile` | `cask "github"` (`https://desktop.github.com/`) | Sign into GitHub account, optional CLI `/usr/local/bin/github`. |
@@ -36,7 +35,6 @@ Install status tags:
 | **Pages Creator Studio** | `com.apple.Pages` | `MAS` | `mas install 361309726` (`https://apps.apple.com/app/id361309726`) | Requires Apple Account in App Store. |
 | **Pixelmator Pro** | `com.pixelmatorteam.pixelmator.x` | `MAS` | `mas install 1289583905` (`https://apps.apple.com/app/id1289583905`) | Paid legacy App Store purchase under Apple Account. |
 | **Proxyman** | `com.proxyman.NSProxy` | `Brewfile` | `cask "proxyman"` (`https://proxyman.com/`) | Optional paid license, install privileged helper and trust Proxyman Root CA for HTTPS inspection. |
-| **Rex** | `com.superlogical.rex` | `Brewfile` | `cask "rex-app"` (`https://www.superlogical.com/rex`) | The main terminal. `install.sh` runs `rex skill setup` to give Claude Code, Codex and OpenCode Rex's skill and hooks. |
 | **Shottr** | `cc.ffitch.shottr` | `Brewfile` | `cask "shottr"` (`https://shottr.cc/`) | Run `./install.sh --shottr`, assign `⇧⌘3`/`4`/`5` in Preferences, Hotkeys, enable Launch at login, grant Screen Recording, enter license if licensed. |
 | **Slack** | `com.tinyspeck.slackmacgap` | `Brew cask` | `brew install --cask slack` (`https://slack.com/`) | Sign into Slack workspaces, grant Screen Recording and Microphone for huddles. |
 | **Spokenly** | `app.spokenly` | `Brewfile` | `cask "spokenly"` (`https://spokenly.app/`) | Grant Microphone and Accessibility permissions, configure dictation hotkey and model, CLI at `/usr/local/bin/spokenly`. |

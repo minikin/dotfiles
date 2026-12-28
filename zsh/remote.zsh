@@ -1,9 +1,9 @@
-# remote-check: can the phone reach this Mac over Tailscale right now? Run it after a reboot.
+# remote-check: can remote clients reach this Mac over Tailscale and SSH right now? Run it after a reboot.
 # "ok" is fine, "warn" sorts itself out on the next connection, "!!" needs you and makes it
 # return 1. Read-only: it never starts or changes anything.
 remote-check() {
   emulate -L zsh
-  local fail=0 json out
+  local fail=0 json
 
   # After a reboot with FileVault on, the Mac waits at the unlock screen: no Tailscale, no sshd.
   [[ $(fdesetup status 2>/dev/null) == 'FileVault is On.'* ]] &&
@@ -28,28 +28,6 @@ remote-check() {
     print -r -- "ok   ssh: Remote Login is on"
   else
     print -r -- "!!   ssh: Remote Login is off, fix: turn on Remote Login in System Settings, General, Sharing"; fail=1
-  fi
-
-  (( $+commands[mosh-server] )) ||
-    { print -r -- "!!   mosh: not installed, fix: brew install mosh"; fail=1; }
-
-  # sshd hands a command an empty environment and a zsh that reads only ~/.zshenv. mosh starts
-  # mosh-server and the phone attaches to herdr that way.
-  local -a tools=(mosh-server)
-  (( $+commands[herdr] )) && tools+=(herdr)
-  out=$(env -i HOME=$HOME /bin/zsh -c 'for t; do (( $+commands[$t] )) || print -r -- $t; done' zsh $tools 2>/dev/null)
-  if [[ -z $out ]]; then
-    print -r -- "ok   ssh: logins find ${(j: and :)tools}"
-  else
-    print -r -- "!!   ssh: logins don't find ${(j:, :)${(f)out}}, fix: re-run install.sh (adds zsh/zshenv.snippet to ~/.zshenv)"; fail=1
-  fi
-
-  if (( $+commands[herdr] )); then
-    if [[ $(herdr status server 2>/dev/null) == *'status: running'* ]]; then
-      print -r -- "ok   herdr: server running"
-    else
-      print -r -- "warn herdr: server not running, the next herdr attach starts it"
-    fi
   fi
 
   return $fail

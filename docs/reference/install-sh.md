@@ -87,7 +87,7 @@ The script prints a `==` header before each step.
 | 4    | `== external SSD`            | With `DOTFILES_SSD_DIR` mounted: creates `worktrees` and `cargo-home` on the drive and links `cargo-home/config.toml` and `cargo-home/credentials.toml` to their `~/.cargo` copies when the drive has none, since cargo reads its user config and registry tokens only from `CARGO_HOME`. The drive counts as mounted when its `stat` device differs from that of `$HOME`, so a folder left at the mount path on the internal disk does not, and a subfolder of the drive does. Warns when it is not mounted, prints `skip` without it. |
 | 5    | `== Docker on <alias>`       | Only with `DOTFILES_DOCKER_HOST`: creates the docker context with `host=ssh://<alias>` if missing and makes it current. An existing context of that name with another endpoint stops the install with exit 2 before anything is written. With OrbStack installed it runs `orb config set docker.set_context false`, since OrbStack otherwise switches the context back to `orbstack` whenever it starts. Warns when `DOCKER_HOST` or `DOCKER_CONTEXT` is set, because either overrides the current context. Skipped without the `docker` CLI. |
 | 6    | `== Claude Code settings`    | Merges `claude/settings.fragment.json` into `~/.claude/settings.json`.                           |
-| 7    | `== Codex hooks` | Merges `codex/hooks.fragment.json` into `~/.codex/hooks.json`. |
+| 7    | `== old Shipwright hooks and links` | Removes what older versions put into `~/.claude/settings.json`, `~/.codex/hooks.json` and three links. |
 | 8    | `== agy hooks`               | Merges `agy/hooks.fragment.json` into `~/.gemini/config/hooks.json`.                             |
 | 9    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
 | 10   | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. With `DOTFILES_SSD_DIR` it also sets `worktreesDirectory` to `<drive>/worktrees`, and `--dry-run` prints that value. |
@@ -134,9 +134,6 @@ The script prints a `==` header before each step.
 | `bin/devvm`              | `~/.local/bin/devvm`                  |
 | `bin/t3-server-setup`    | `~/.local/bin/t3-server-setup`        |
 | `bin/gh`                 | `~/.local/bin/gh`                     |
-| `bin/shipwright`         | `~/.local/bin/shipwright`             |
-| `agents/shipwright/hooks/dispatch.sh` | `~/.config/dotfiles/shipwright-hook.sh` |
-| `agents/shipwright/hooks/common.sh` | `~/.config/dotfiles/shipwright-common.sh` |
 | Every folder under `agents/skills/`, from `scripts/skill-links.sh` | Same names under `~/.agents/skills/` (agy, Kimi Code, Grok, the T3 Cursor worker), `~/.codex/skills/` and, unless its `PROVENANCE.md` has a `claude: plugin` line, `~/.claude/skills/` |
 
 Each link is an absolute symlink to the file in the checkout. For each
@@ -199,17 +196,16 @@ logins`, the script appends an empty line and the contents of
 
 ```zsh
 # dotfiles: PATH for non-interactive ssh logins
-# `ssh host cmd` and mosh starting mosh-server read only ~/.zshenv, not .zprofile or .zshrc,
-# so mosh-server (Homebrew) and herdr (~/.local/bin) must be on PATH here.
+# `ssh host cmd` reads only ~/.zshenv, not .zprofile or .zshrc, so Homebrew and ~/.local/bin
+# must be on PATH here.
 # /opt/homebrew on macOS, Linuxbrew's prefix on Linux. A missing one is left out.
 typeset -U path
 path=($HOME/.local/bin /opt/homebrew/bin(N) /home/linuxbrew/.linuxbrew/bin(N) $path)
 ```
 
-A command run over ssh, such as `ssh host cmd` or mosh starting `mosh-server`,
+A command run over ssh, such as `ssh host cmd`,
 starts a zsh that is neither a login nor an interactive shell, so it reads
-`~/.zshenv` and nothing else, see
-[Phone access](../guides/phone-access.md). The append happens
+`~/.zshenv` and nothing else. The append happens
 once, like the `~/.zprofile` one.
 
 A second block, marked `dotfiles: external SSD`, is appended the same way:
@@ -262,11 +258,14 @@ replaces it with the old file's mode (read through a symlink, with BSD or GNU `s
 
 ### `~/.codex/hooks.json`
 
-The installer appends the Shipwright matcher groups from
-`codex/hooks.fragment.json` to each event. It leaves existing groups in
-order so their trust entries keep the same positions, and skips an exact
-match on rerun. In Codex, use `/hooks` to review and trust the new hooks.
-See [Shipwright](shipwright.md#hooks).
+The installer adds nothing here. It removes the entries that call
+`~/.config/dotfiles/shipwright-hook.sh`, which older versions added, from
+this file and from `~/.claude/settings.json`, and keeps every other entry.
+Codex ties its trust to the position of a hook, so run `/hooks` once after
+that. It also removes the old links `~/.local/bin/shipwright`,
+`~/.config/dotfiles/shipwright-hook.sh` and
+`~/.config/dotfiles/shipwright-common.sh` when they point into a dotfiles
+checkout.
 
 ### `~/.gemini/config/hooks.json`
 
@@ -282,58 +281,6 @@ unchanged, updated and created cases print the same lines as
 | Fragment key           | Event        | Matcher | Command                                              |
 | ---------------------- | ------------ | ------- | ---------------------------------------------------- |
 | `dotfiles-agent-guard` | `PreToolUse` | `*`     | `~/.gemini/config/hooks/dotfiles-guard-agents.zsh`, timeout 10 s |
-
-### `~/.gemini/config/skills.json`, `plugins.json` and T3 Antigravity profiles
-
-When `~/.agents/skills` or `~/.gemini/config/plugins` exists and the matching
-`skills.json` or `plugins.json` does not exist yet in `~/.gemini/config/`,
-`install.sh` creates it with `{ "entries": [{ "path": "<absolute dir>" }] }`
-so T3 Code's Antigravity discovery reads an absolute path. Existing files are
-kept untouched, and broken symlinks are skipped.
-
-For each Antigravity profile directory matching
-`~/.t3/userdata/providers/antigravity/*/config`, `install.sh` links those
-`skills.json` and `plugins.json` manifests into `config/`. Provider-specific
-regular files already present at either destination are preserved with `skip`
-instead of replaced, and `hooks.json` is never linked into T3 profiles because
-a non-empty profile `hooks.json` disables T3's Antigravity text generation.
-
-### `~/.t3/userdata/themes`, `settings.json`, `client-settings.json`, and `keybindings.json`
-
-T3 Code opens theme JSON files with `O_NOFOLLOW` and ignores symlinked themes,
-so `install.sh` writes regular files for both dark families under
-`~/.t3/userdata/themes/` (`env-local-primary.json`, `env-local-secondary.json`,
-`env-remote.json`, `ink-meridian-primary.json`, `ink-meridian-secondary.json`,
-and `ink-meridian-remote.json`). Any existing symlink or directory at a theme
-path is moved to `<dest>.bak-<stamp>` first, and regular files whose content
-differs are copied to `<dest>.bak-<stamp>` before updating while preserving
-permissions. When `~/.t3/userdata/environment-id` is a regular file containing a
-UUID, `install.sh` replaces `00000000-0000-0000-0000-000000000000` in the
-installed copies so sidebar thread rows, details cards, and headers track the
-local host. Before T3's first launch, that file does not exist yet, so
-`install.sh` prints a note to re-run once T3 starts. If `~/.t3` or
-`~/.t3/userdata` exists as a non-directory, `install.sh` warns and skips the
-entire T3 config and themes section (exiting `1` when `DOTFILES_T3_THEME` is
-set). If `~/.t3/userdata/themes` is a non-directory, it skips theme installation
-(exiting `1` when `DOTFILES_T3_THEME` is set) and omits the implicit Linux
-`env-remote` default while still merging settings fragments. See
-[T3 Code](../guides/t3-code.md) for theme switching, shortcuts, and two-Mac
-setups.
-
-Three fragment merges run under `~/.t3/userdata/` using regular non-symlink file
-guards and idempotent `replace_if_changed` backups:
-
-- `settings.json` (`t3/settings.fragment.json`): merged on both macOS and Linux,
-  preserving unrelated keys, prepending the fragment's five pinned `favorites`
-  ahead of any extra local `favorites` without duplicates (falling back to
-  `client-settings.json` when server `favorites` are unset), and keeping
-  `defaultAppearanceSetAt` when `defaultAppearance` already matches.
-  `defaultTheme` and `defaultThemeSetAt` are added only when
-  `DOTFILES_T3_THEME` is set, or on headless Linux when `defaultTheme` is unset
-  and `desktop-settings.json` is absent (`env-remote`). When `DOTFILES_T3_THEME`
-  is set, a non-regular or invalid JSON target fails with
-  `T3 settings merge failed` and exit `1`, whereas implicit runs warn and skip
-  without stopping the install.
 - `client-settings.json` (`t3/client-settings.fragment.json`): merged on macOS
   and whenever `desktop-settings.json` or `client-settings.json` exists. Existing
   client keys (such as `voiceMicrophone` and `favorites`) and any non-colliding

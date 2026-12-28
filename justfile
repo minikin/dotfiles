@@ -49,7 +49,7 @@ lint:
 test:
     bats tests
 
-# Run the drift, statusline, install, hooks, shipwright, t3-server-setup and gh suites under macOS's /bin/bash 3.2 (bats itself starts with env bash)
+# Run the drift, statusline, install, hooks, shipwright and gh suites under macOS's /bin/bash 3.2 (bats itself starts with env bash)
 test-bash32:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -60,7 +60,7 @@ test-bash32:
     version=$(bash -c 'echo "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"')
     [[ $version == 3.2 ]] || { echo "test-bash32: bash on PATH is $version, not 3.2" >&2; exit 1; }
     echo "== bats under bash $(bash -c 'echo "$BASH_VERSION"')"
-    bats --print-output-on-failure tests/drift.bats tests/statusline.bats tests/install.bats tests/hooks.bats tests/shipwright.bats tests/t3-server-setup.bats tests/gh.bats
+    bats --print-output-on-failure tests/drift.bats tests/statusline.bats tests/install.bats tests/hooks.bats tests/shipwright.bats tests/gh.bats
 
 # Scan for secrets and personal data
 secrets:
@@ -99,17 +99,6 @@ drift:
       fi
       printf '%-12s %s%s\n' "$status" "${dest/#$HOME/$tilde}" "$target"
     done
-    # install.sh links agy's rex-orchestrator skill to the source Claude's skill links to.
-    skill=$HOME/.claude/skills/rex-orchestrator dest=$HOME/.gemini/config/skills/rex-orchestrator target=""
-    if [[ -d $skill ]]; then
-      src=$(cd "$skill" && pwd -P)
-      if [[ -L $dest && $(readlink "$dest") == "$src" ]]; then status=linked
-      elif [[ -L $dest ]]; then status=elsewhere; target=" -> $(readlink "$dest")"
-      elif [[ -e $dest ]]; then status=DIFFERS
-      else status=missing
-      fi
-      printf '%-12s %s%s\n' "$status" "${dest/#$HOME/$tilde}" "$target"
-    fi
 
 # Read-only health check of this machine: just drift, agent-preflight, brew bundle check, then a pointer to remote-check. Exits 1 if preflight or brew fails
 doctor:

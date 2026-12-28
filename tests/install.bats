@@ -67,41 +67,41 @@ SETTINGS() { echo "$HOME/.claude/settings.json"; }
 }
 
 @test "install: a skill folder in the way is backed up outside the skills folder" {
-  mkdir -p "$HOME/.claude/skills/aws-iam"
-  printf 'old\n' > "$HOME/.claude/skills/aws-iam/SKILL.md"
+  mkdir -p "$HOME/.claude/skills/astral-uv"
+  printf 'old\n' > "$HOME/.claude/skills/astral-uv/SKILL.md"
   run_install
   [ "$status" -eq 0 ]
-  [[ $HOME/.claude/skills/aws-iam -ef $DOTFILES/agents/skills/aws-iam ]] || false
-  backups=("$HOME"/.config/dotfiles/skill-backups/.claude_skills/aws-iam.bak-*)
+  [[ $HOME/.claude/skills/astral-uv -ef $DOTFILES/agents/skills/astral-uv ]] || false
+  backups=("$HOME"/.config/dotfiles/skill-backups/.claude_skills/astral-uv.bak-*)
   [ "${#backups[@]}" -eq 1 ]
   [ "$(cat "${backups[0]}/SKILL.md")" = old ]
   [ -z "$(find "$HOME/.claude/skills" -maxdepth 1 -name '*.bak-*')" ]
 }
 
 @test "install: a backed-up relative skill link is restored to its original path and target" {
-  mkdir -p "$HOME/skills-src/aws-iam" "$HOME/.claude/skills"
-  printf 'mine\n' > "$HOME/skills-src/aws-iam/SKILL.md"
-  ln -s ../../skills-src/aws-iam "$HOME/.claude/skills/aws-iam"
+  mkdir -p "$HOME/skills-src/astral-uv" "$HOME/.claude/skills"
+  printf 'mine\n' > "$HOME/skills-src/astral-uv/SKILL.md"
+  ln -s ../../skills-src/astral-uv "$HOME/.claude/skills/astral-uv"
   mkdir -p "$HOME/.codex/skills/node"
   printf 'old\n' > "$HOME/.codex/skills/node/SKILL.md"
   run_install
   [ "$status" -eq 0 ]
   manifest=$HOME/.config/dotfiles/skill-backups/MANIFEST.tsv
-  link_bak=$(awk -F'\t' -v d="$HOME/.claude/skills/aws-iam" '$2 == d { print $1 }' "$manifest")
+  link_bak=$(awk -F'\t' -v d="$HOME/.claude/skills/astral-uv" '$2 == d { print $1 }' "$manifest")
   dir_bak=$(awk -F'\t' -v d="$HOME/.codex/skills/node" '$2 == d { print $1 }' "$manifest")
   [ -n "$link_bak" ]
   [ -n "$dir_bak" ]
-  grep -qxF "$link_bak"$'\t'"$HOME/.claude/skills/aws-iam"$'\tlink\t../../skills-src/aws-iam' "$manifest"
+  grep -qxF "$link_bak"$'\t'"$HOME/.claude/skills/astral-uv"$'\tlink\t../../skills-src/astral-uv' "$manifest"
   grep -qxF "$dir_bak"$'\t'"$HOME/.codex/skills/node"$'\tdir\t-' "$manifest"
   run "$DOTFILES/scripts/restore-skill-backup.sh" --dry-run "$link_bak"
   [ "$status" -eq 0 ]
-  [[ $HOME/.claude/skills/aws-iam -ef $DOTFILES/agents/skills/aws-iam ]] || false
+  [[ $HOME/.claude/skills/astral-uv -ef $DOTFILES/agents/skills/astral-uv ]] || false
   run "$DOTFILES/scripts/restore-skill-backup.sh" "$link_bak"
   [ "$status" -eq 0 ]
-  [ "$(readlink "$HOME/.claude/skills/aws-iam")" = ../../skills-src/aws-iam ]
+  [ "$(readlink "$HOME/.claude/skills/astral-uv")" = ../../skills-src/astral-uv ]
   [ ! -e "$link_bak" ]
   [ ! -L "$link_bak" ]
-  [ "$(cat "$HOME/.claude/skills/aws-iam/SKILL.md")" = mine ]
+  [ "$(cat "$HOME/.claude/skills/astral-uv/SKILL.md")" = mine ]
   run "$DOTFILES/scripts/restore-skill-backup.sh" "$dir_bak"
   [ "$status" -eq 0 ]
   [ ! -L "$HOME/.codex/skills/node" ]
@@ -308,14 +308,14 @@ JSON
 
 @test "install: parent dir already linked into the repo is left alone" {
   mkdir -p "$HOME/.config"
-  ln -s "$DOTFILES/ghostty" "$HOME/.config/ghostty"
+  ln -s "$DOTFILES/jj" "$HOME/.config/jj"
   run_install
   [ "$status" -eq 0 ]
-  [ -L "$HOME/.config/ghostty" ]
-  [ -f "$DOTFILES/ghostty/config" ]
-  [ ! -L "$DOTFILES/ghostty/config" ]
-  [ -z "$(find "$DOTFILES/ghostty" -name '*.bak-*')" ]
-  [[ $HOME/.config/ghostty/config -ef $DOTFILES/ghostty/config ]] || false
+  [ -L "$HOME/.config/jj" ]
+  [ -f "$DOTFILES/jj/config.toml" ]
+  [ ! -L "$DOTFILES/jj/config.toml" ]
+  [ -z "$(find "$DOTFILES/jj" -name '*.bak-*')" ]
+  [[ $HOME/.config/jj/config.toml -ef $DOTFILES/jj/config.toml ]] || false
 }
 
 @test "install: non-interactive identity from DOTFILES_* env vars" {
@@ -839,24 +839,6 @@ JSON
   link_pairs | grep -qxF "agents/AGENTS.md	${inc/#\~/$HOME}"
 }
 
-@test "install: agy gets the rex-orchestrator skill from the source Claude's skill links to" {
-  mkdir -p "$BATS_TEST_TMPDIR/skills-repo/rex-orchestrator" "$HOME/.claude/skills"
-  ln -s "$BATS_TEST_TMPDIR/skills-repo/rex-orchestrator" "$HOME/.claude/skills/rex-orchestrator"
-  run_install
-  [ "$status" -eq 0 ]
-  real=$(cd "$BATS_TEST_TMPDIR/skills-repo/rex-orchestrator" && pwd -P)
-  [ "$(readlink "$HOME/.gemini/config/skills/rex-orchestrator")" = "$real" ]
-  run_install
-  [[ $output == *"ok   $HOME/.gemini/config/skills/rex-orchestrator"* ]] || false
-}
-
-@test "install: without Claude's rex-orchestrator skill agy's is skipped" {
-  run_install
-  [ "$status" -eq 0 ]
-  [[ $output == *"skip $HOME/.claude/skills/rex-orchestrator not found"* ]] || false
-  [ ! -e "$HOME/.gemini/config/skills/rex-orchestrator" ]
-}
-
 @test "install: old agy rule files get a note and are never deleted" {
   mkdir -p "$HOME/Desktop" "$HOME/.gemini"
   echo old >"$HOME/Desktop/antigravity-instructions.md"
@@ -992,42 +974,6 @@ STUB
   [ ! -e "$BATS_TEST_TMPDIR/calls" ]
 }
 
-@test "install: T3 Code antigravity provider links skills/plugins, preserves custom files, and skips hooks and non-profiles" {
-  local prof1="$HOME/.t3/userdata/providers/antigravity/prof1"
-  local prof2="$HOME/.t3/userdata/providers/antigravity/prof2"
-  local nonprof="$HOME/.t3/userdata/providers/antigravity/not-a-profile"
-  mkdir -p "$HOME/.agents/skills" "$HOME/.gemini/config/plugins" "$prof1/config" "$prof2/config" "$nonprof"
-  printf '{"entries":[{"path":"/custom"}]}\n' > "$prof2/config/skills.json"
-
-  before_home=$(home_listing)
-  run_install --dry-run
-  [ "$status" -eq 0 ]
-  [ "$(home_listing)" = "$before_home" ]
-  [ ! -e "$HOME/.gemini/config/skills.json" ]
-  [ ! -e "$HOME/.gemini/config/plugins.json" ]
-
-  run_install
-  [ "$status" -eq 0 ]
-  jq -e --arg p "$HOME/.agents/skills" '.entries == [{"path": $p}]' "$HOME/.gemini/config/skills.json"
-  jq -e --arg p "$HOME/.gemini/config/plugins" '.entries == [{"path": $p}]' "$HOME/.gemini/config/plugins.json"
-  [ "$(readlink "$prof1/config/skills.json")" = "$HOME/.gemini/config/skills.json" ]
-  [ "$(readlink "$prof1/config/plugins.json")" = "$HOME/.gemini/config/plugins.json" ]
-  [ ! -e "$prof1/config/hooks" ]
-  [ ! -e "$prof1/config/hooks.json" ]
-  [ ! -e "$nonprof/config" ]
-
-  [ ! -L "$prof2/config/skills.json" ]
-  jq -e '.entries == [{"path": "/custom"}]' "$prof2/config/skills.json"
-  [ "$(readlink "$prof2/config/plugins.json")" = "$HOME/.gemini/config/plugins.json" ]
-  [[ $output == *"skip $prof2/config/skills.json (provider-specific file)"* ]] || false
-
-  before_backups=$(count_backups)
-  run_install
-  [ "$status" -eq 0 ]
-  [ "$(count_backups)" -eq "$before_backups" ]
-  [[ $output != *"+ ln -s"* ]] || false
-}
-
 @test "install: preserves a non-wrapper executable at ~/.local/bin/gh while replacing an unlinked wrapper copy" {
   mkdir -p "$HOME/.local/bin"
   printf '#!/bin/sh\necho real-gh-binary\n' > "$HOME/.local/bin/gh"
@@ -1103,7 +1049,6 @@ EOF
   grep -qx "lsregister -f $DOTFILES_OPENINTERMINAL_APP" "$BATS_TEST_TMPDIR/oit-calls"
   grep -qx "open -g -j -a $DOTFILES_OPENINTERMINAL_APP" "$BATS_TEST_TMPDIR/oit-calls"
   for key_check in \
-    "DefaultTerminal -string Ghostty" \
     "DefaultEditor -string Zed" \
     "HideContextMenuItems -bool false" \
     "ContextMenuUseSubmenu -bool false" \
@@ -1166,526 +1111,6 @@ EOF
   [ "$status" -eq 0 ]
   [[ $output != *"OpenInTerminal"* ]] || false
   [ ! -e "$BATS_TEST_TMPDIR/oit-calls" ]
-}
-
-@test "install: T3 themes install as regular files, replace symlinks, stamp environment-id, and stay idempotent" {
-  local tdir="$HOME/.t3/userdata/themes"
-  mkdir -p "$tdir"
-  printf '{"old":true}\n' > "$BATS_TEST_TMPDIR/old-remote.json"
-  ln -s "$BATS_TEST_TMPDIR/old-remote.json" "$tdir/env-remote.json"
-  ln -s "/no/such/theme.json" "$tdir/env-local-primary.json"
-
-  before_home=$(home_listing)
-  run_install --dry-run
-  [ "$status" -eq 0 ]
-  [ "$(home_listing)" = "$before_home" ]
-  [[ $output == *"+ mv $tdir/env-remote.json $tdir/env-remote.json.bak-"* ]] || false
-  [[ $output == *"+ write $tdir/env-local-secondary.json"* ]] || false
-
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  for id in env-local-primary env-local-secondary env-remote ink-meridian-primary ink-meridian-secondary ink-meridian-remote; do
-    [ -f "$tdir/$id.json" ]
-    [ ! -L "$tdir/$id.json" ]
-    jq -e '.version == 1 and .appearance == "dark" and (.colors | length == 61)' "$tdir/$id.json" >/dev/null
-    grep -q '00000000-0000-0000-0000-000000000000:' "$tdir/$id.json"
-  done
-  [ -L "$tdir"/env-remote.json.bak-* ]
-  [ -L "$tdir"/env-local-primary.json.bak-* ]
-  [ "$(cat "$BATS_TEST_TMPDIR/old-remote.json")" = '{"old":true}' ]
-  # macOS merges server/client fragments without setting defaultTheme when DOTFILES_T3_THEME is unset, and creates missing keybindings.json.
-  jq -e '(.defaultTheme // "") == "" and .fastWorktreeCheckout == true and .idleCompaction == "onReturn" and .removeAgentCreditsOnMerge == true' "$HOME/.t3/userdata/settings.json" >/dev/null
-  jq -e '.chatWidth == "wide" and .persistComposerContextStrip == true and .speechTranslateToEnglish == true and (.speechCustomWords | length == 14)' "$HOME/.t3/userdata/client-settings.json" >/dev/null
-  jq -e 'length == 11' "$HOME/.t3/userdata/keybindings.json" >/dev/null
-
-  # Stamping local environment-id replaces the placeholder across all 3 files once, then idempotent.
-  printf '11111111-2222-3333-4444-555555555555\n' > "$HOME/.t3/userdata/environment-id"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  for id in env-local-primary env-local-secondary env-remote ink-meridian-primary ink-meridian-secondary ink-meridian-remote; do
-    grep -q '11111111-2222-3333-4444-555555555555:' "$tdir/$id.json"
-    ! grep -q '00000000-0000-0000-0000-000000000000' "$tdir/$id.json" || false
-  done
-
-  before_backups=$(count_backups)
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [ "$(count_backups)" -eq "$before_backups" ]
-  [[ $output == *"$tdir/env-local-primary.json (unchanged)"* ]] || false
-}
-
-@test "install: Linux sets defaultTheme=env-remote when unset, preserves existing, and honors DOTFILES_T3_THEME" {
-  local sfile="$HOME/.t3/userdata/settings.json"
-  DOTFILES_OS=linux-gnu run_install
-  [ "$status" -eq 0 ]
-  jq -e '.defaultTheme == "env-remote" and (.defaultThemeSetAt | length > 0) and .fastWorktreeCheckout == true and .idleCompaction == "onReturn"' "$sfile" >/dev/null
-  [ ! -e "$HOME/.t3/userdata/client-settings.json" ]
-
-  local first_ts before_backups
-  first_ts=$(jq -r '.defaultThemeSetAt' "$sfile")
-  before_backups=$(count_backups)
-  DOTFILES_OS=linux-gnu run_install
-  [ "$status" -eq 0 ]
-  [ "$(count_backups)" -eq "$before_backups" ]
-  [ "$(jq -r '.defaultThemeSetAt' "$sfile")" = "$first_ts" ]
-  [[ $output == *"$sfile (unchanged)"* ]] || false
-
-  # Existing non-empty defaultTheme on Linux stays untouched.
-  printf '{"defaultTheme":"env-local-secondary","linkedEnvironmentsEnabled":true}\n' > "$sfile"
-  DOTFILES_OS=linux-gnu run_install
-  [ "$status" -eq 0 ]
-  jq -e '.defaultTheme == "env-local-secondary" and .linkedEnvironmentsEnabled == true' "$sfile" >/dev/null
-
-  # Explicit DOTFILES_T3_THEME overrides defaultTheme on macOS and stays idempotent.
-  DOTFILES_OS=darwin24 DOTFILES_T3_THEME=env-local-primary run_install
-  [ "$status" -eq 0 ]
-  jq -e '.defaultTheme == "env-local-primary" and .linkedEnvironmentsEnabled == true' "$sfile" >/dev/null
-
-  before_backups=$(count_backups)
-  DOTFILES_OS=darwin24 DOTFILES_T3_THEME=env-local-primary run_install
-  [ "$status" -eq 0 ]
-  [ "$(count_backups)" -eq "$before_backups" ]
-  [[ $output == *"$sfile (unchanged)"* ]] || false
-
-  # Ink Meridian selection is accepted via DOTFILES_T3_THEME too.
-  DOTFILES_OS=darwin24 DOTFILES_T3_THEME=ink-meridian-primary run_install
-  [ "$status" -eq 0 ]
-  jq -e '.defaultTheme == "ink-meridian-primary" and .linkedEnvironmentsEnabled == true' "$sfile" >/dev/null
-}
-
-@test "install: rejects invalid DOTFILES_T3_THEME and leaves invalid T3 settings.json untouched" {
-  before_home=$(home_listing)
-  DOTFILES_T3_THEME=no-such-theme run_install
-  [ "$status" -eq 2 ]
-  [[ $output == *"unknown DOTFILES_T3_THEME: no-such-theme"* ]] || false
-  [ "$(home_listing)" = "$before_home" ]
-
-  mkdir -p "$HOME/.t3/userdata"
-  printf '{ bad json' > "$HOME/.t3/userdata/settings.json"
-  DOTFILES_T3_THEME=env-local-primary run_install
-  [ "$status" -eq 1 ]
-  [[ $output == *"T3 settings merge failed"* ]] || false
-  [ "$(cat "$HOME/.t3/userdata/settings.json")" = '{ bad json' ]
-}
-
-@test "install: T3 themes have no nested :has(), preserve 0600 modes, replace dirs, handle backup collisions, and ignore bad environment-id" {
-  python3 - "$DOTFILES/t3/themes" <<'PY'
-import glob, json, os, re, sys
-themes_dir = sys.argv[1]
-
-def lum(h):
-    h = h.lstrip("#")
-    rgb = [int(h[i:i+2], 16) / 255.0 for i in (0, 2, 4)]
-    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
-    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
-def cr(a, b):
-    l1, l2 = sorted([lum(a), lum(b)], reverse=True)
-    return (l1 + 0.05) / (l2 + 0.05)
-
-def mix(fg, bg, weight):
-    channels = (
-        round(weight * int(fg[i:i+2], 16) + (1 - weight) * int(bg[i:i+2], 16))
-        for i in (1, 3, 5)
-    )
-    return "#" + "".join(f"{channel:02X}" for channel in channels)
-
-expected_hosts = {
-    "env-local-primary.json": ["#79C0F1", "#D4A3DF", "#DDAE6C"],
-    "env-local-secondary.json": ["#D4A3DF", "#79C0F1", "#DDAE6C"],
-    "env-remote.json": ["#DDAE6C", "#79C0F1", "#DDAE6C"],
-    "ink-meridian-primary.json": ["#87CEE2", "#BDA3EC", "#E9C78C"],
-    "ink-meridian-secondary.json": ["#BDA3EC", "#87CEE2", "#E9C78C"],
-    "ink-meridian-remote.json": ["#E9C78C", "#87CEE2", "#E9C78C"],
-}
-paths = sorted(glob.glob(os.path.join(themes_dir, "*.json")))
-assert [os.path.basename(p) for p in paths] == sorted(expected_hosts)
-
-for p in paths:
-    d = json.load(open(p))
-    assert len(d["colors"]) == 61
-    css = d["css"]
-    i = 0
-    while True:
-        idx = css.find(":has(", i)
-        if idx == -1:
-            break
-        depth, j, in_str = 1, idx + 5, None
-        while j < len(css) and depth > 0:
-            ch = css[j]
-            if in_str:
-                if ch == "\\" and j + 1 < len(css):
-                    j += 2; continue
-                if ch == in_str: in_str = None
-            else:
-                if ch in ('"', "'"): in_str = ch
-                elif ch == "(": depth += 1
-                elif ch == ")": depth -= 1
-            j += 1
-        assert depth == 0
-        assert ":has(" not in css[idx + 5 : j - 1], f"nested :has() in {p}"
-        i = j
-    c = d["colors"]
-    assert cr(c["text"], c["canvas"]) >= 7.0
-    assert min(cr("#737373", c[bg]) for bg in ("canvas", "surface", "surfaceRaised", "surfaceOverlay")) >= 3.0
-    assert "@media (prefers-reduced-motion: no-preference)" in css
-    assert cr(c["textMuted"], c["surfaceOverlay"]) >= 4.5
-    assert cr(c["placeholder"], c["surfaceOverlay"]) >= 4.5
-    assert cr(c["accentForeground"], c["accent"]) >= 4.5
-    assert cr(c["messageActionForeground"], c["messageAction"]) >= 4.5
-    assert cr(c["codeBackground"], c["canvas"]) >= 1.04
-    min_code_cr = 16.0 if os.path.basename(p).startswith("env-") else 11.5
-    assert cr(c["codeForeground"], c["codeBackground"]) >= min_code_cr, p
-    assert "00000000-0000-0000-0000-000000000000:" in css
-    assert "inset 0 -3px 0 color-mix(in srgb, var(--host-color)" in css
-    assert "inset 3px 0 0 var(--selected-host-color)" in css
-    assert 'input[aria-hidden="true"][value="env:00000000-0000-0000-0000-000000000000"]' in css
-    assert 'input[aria-hidden="true"][value="action:auto"]' in css
-    host_colors = [
-        line.split(":", 1)[1].strip().rstrip(";")
-        for line in css.splitlines()
-        if line.strip().startswith("--host-color:")
-    ]
-    local, other_mac, remote = expected_hosts[os.path.basename(p)]
-    assert host_colors == [local, other_mac, remote, remote, local, other_mac, remote, "var(--muted-foreground)"], (p, host_colors)
-    trigger = '[data-composer-shortcut~="composer.host"]'
-    assert f'.dark [data-thread-details-card] {trigger} [data-composer-label-motion]' in css
-    mix_weight = r"color-mix\(in srgb, var\(--host-color\) (\d+)%, var\(--background\)\)"
-    picker = re.search(rf"\.dark {re.escape(trigger)} \{{([^}}]+)\}}", css)[1]
-    hover = re.search(rf"\.dark {re.escape(trigger)}:hover \{{([^}}]+)\}}", css)[1]
-    resting_weight = int(re.search(rf"background-color: {mix_weight}", picker)[1]) / 100
-    hover_weight = int(re.search(rf"background-color: {mix_weight}", hover)[1]) / 100
-    border_weight = int(re.search(rf"border: 1px solid {mix_weight}", picker)[1]) / 100
-    header_weight = int(re.search(r"inset 0 -3px 0 color-mix\(in srgb, var\(--host-color\) (\d+)%, transparent\)", css)[1]) / 100
-    row_weights = re.findall(r"background-color: color-mix\(in srgb, var\(--selected-host-color\) (\d+)%, var\(--sidebar\)\)", css)
-    assert len(row_weights) == 3 and len(set(row_weights)) == 1
-    row_weight = int(row_weights[0]) / 100
-    for host in (*expected_hosts[os.path.basename(p)], c["textMuted"]):
-        border = mix(host, c["canvas"], border_weight)
-        assert cr(mix(host, c["canvas"], header_weight), c["canvas"]) >= 3.0
-        assert cr(c["text"], mix(host, c["sidebar"], row_weight)) >= 7.0
-        for tint in (resting_weight, hover_weight):
-            surface = mix(host, c["canvas"], tint)
-            assert cr(c["text"], surface) >= 7.0
-            assert cr(border, surface) >= 3.0
-    assert "[data-thread-details-card] [data-composer-context-control]" in css
-    assert '[data-composer-context-control]:not([data-composer-shortcut~="composer.host"]) svg:is(.lucide-cloud, .lucide-server)' in css
-    assert '.dark [data-thread-item^="00000000-0000-0000-0000-000000000000:"] div[role="button"][aria-current="page"]' in css
-    assert '.dark [data-thread-item]:not([data-thread-item^="00000000-0000-0000-0000-000000000000:"]) div[role="button"][aria-current="page"]' in css
-    assert ":is(.chat-markdown, .composer-tiptap) .chat-markdown-codeblock" in css
-    assert '[data-timeline-row-kind="work"]' in css
-    assert ".chat-markdown table" in css
-    assert "max-width: 72ch;" in css
-    assert ':is(ul, ol, blockquote, div[role="note"]):not(:has(.chat-markdown-codeblock, .chat-markdown-table-container))' in css
-    assert "--app-scrollbar-thumb: #737373;" in css
-    assert "--app-scrollbar-thumb-hover: #8F8F8F;" in css
-    for bad in ("\\", "url(", "image-set(", "src("):
-        assert bad not in css.lower(), (p, bad)
-
-t3_dir = os.path.dirname(themes_dir)
-sfrag = json.load(open(os.path.join(t3_dir, "settings.fragment.json")))
-assert isinstance(sfrag, dict) and sfrag["fastWorktreeCheckout"] is True
-assert sfrag["idleCompaction"] == "onReturn" and "defaultTheme" not in sfrag
-assert sfrag["continueThreadsAfterServerUpdate"] is True
-assert sfrag["sidebarAutoSettleOnMerge"] is True and sfrag["sidebarAutoSettleAfterDays"] == 7
-assert len(sfrag["favorites"]) == 5
-
-cfrag = json.load(open(os.path.join(t3_dir, "client-settings.fragment.json")))
-assert isinstance(cfrag, dict) and cfrag["chatWidth"] == "wide"
-assert cfrag["diffLayout"] == "split" and cfrag["diffFilesCollapsed"] is False
-assert cfrag["timestampFormat"] == "24-hour" and "favorites" not in cfrag
-words = cfrag["speechCustomWords"]
-assert 1 <= len(words) <= 100
-seen = set()
-for entry in words:
-    assert 1 <= len(entry["term"]) <= 50 and len(entry["aliases"]) <= 8
-    for raw in [entry["term"], *entry["aliases"]]:
-        norm = raw.strip().lower()
-        assert 1 <= len(raw) <= 50 and norm not in seen, raw
-        seen.add(norm)
-
-kfrag = json.load(open(os.path.join(t3_dir, "keybindings.fragment.json")))
-assert isinstance(kfrag, list) and len(kfrag) == 11
-for item in kfrag:
-    assert isinstance(item["key"], str) and item["key"]
-    assert set(item["key"].lower().split("+")[:-1]) != {"alt", "shift"}, item
-    assert isinstance(item["command"], str) and item["command"]
-    assert isinstance(item["when"], str) and item["when"].startswith("!terminalFocus")
-
-def norm_chord(raw, is_mac):
-    mod = "cmd" if is_mac else "ctrl"
-    parts = [mod if p in ("mod", "cmdorctrl") else p for p in raw.lower().split("+")]
-    return (*sorted(parts[:-1]), parts[-1])
-
-builtin_specs = [
-    *(f"mod+shift+{k}" for k in "bcdefghjklmnopstx"),
-    *(f"mod+alt+{k}" for k in "abn"),
-    "mod+alt+enter",
-    "mod+alt+shift+a",
-    "mod+enter",
-    "ctrl+alt+[",
-    "ctrl+alt+]",
-    *(f"mod+{k}" for k in "bjktw123456789"),
-    "cmdorctrl+r",
-    "cmdorctrl+w",
-    "cmdorctrl+,",
-    "shift+cmdorctrl+r",
-    "shift+cmdorctrl+v",
-]
-for is_mac in (True, False):
-    active = [
-        item for item in kfrag
-        if "isMac" not in item["when"] or ("!isMac" not in item["when"]) == is_mac
-    ]
-    assert len(active) == 7 and len({item["command"] for item in active}) == 7
-    active_chords = {norm_chord(item["key"], is_mac) for item in active}
-    assert len(active_chords) == 7
-    reserved = {norm_chord(spec, is_mac) for spec in builtin_specs}
-    if not is_mac:
-        reserved.add(norm_chord("ctrl+alt+t", False))
-    assert active_chords.isdisjoint(reserved), (is_mac, active_chords & reserved)
-PY
-
-  # Fresh install creates ~/.t3/userdata at mode 700.
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [ "$(file_mode "$HOME/.t3/userdata")" = "700" ]
-
-  local tdir="$HOME/.t3/userdata/themes"
-  rm -rf "$tdir"
-  mkdir -p "$tdir/env-local-secondary.json"
-  printf 'keep\n' > "$tdir/env-local-secondary.json/old.txt"
-  printf '{"old":true}\n' > "$tdir/env-local-primary.json"
-  chmod 600 "$tdir/env-local-primary.json"
-
-  # Symlinked or invalid environment-id must be ignored so the placeholder remains intact.
-  printf '22222222-3333-4444-5555-666666666666\n' > "$BATS_TEST_TMPDIR/env-id-real"
-  ln -sf "$BATS_TEST_TMPDIR/env-id-real" "$HOME/.t3/userdata/environment-id"
-  # Fixed date stub guarantees deterministic same-second backup collision testing.
-  printf '#!/bin/sh\necho 20261201-120000\n' > "$BATS_TEST_TMPDIR/bin/date"
-  chmod +x "$BATS_TEST_TMPDIR/bin/date"
-
-  PATH="$BATS_TEST_TMPDIR/bin:$PATH" DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [ "$(file_mode "$tdir/env-local-primary.json")" = "600" ]
-  [ -f "$tdir/env-local-primary.json.bak-20261201-120000" ]
-  [ "$(file_mode "$tdir/env-local-primary.json.bak-20261201-120000")" = "600" ]
-  [ -f "$tdir/env-local-secondary.json" ]
-  [ ! -d "$tdir/env-local-secondary.json" ]
-  [ "$(cat "$tdir/env-local-secondary.json.bak-20261201-120000/old.txt")" = "keep" ]
-  grep -q '00000000-0000-0000-0000-000000000000:' "$tdir/env-local-primary.json"
-
-  # Regular malformed and internal-whitespace UUIDs must not stamp the themes.
-  rm -f "$HOME/.t3/userdata/environment-id"
-  printf 'not-a-uuid\n' > "$HOME/.t3/userdata/environment-id"
-  printf '{"old":2}\n' > "$tdir/env-local-primary.json"
-  PATH="$BATS_TEST_TMPDIR/bin:$PATH" DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [ -f "$tdir/env-local-primary.json.bak-20261201-120000.1" ]
-  [ "$(cat "$tdir/env-local-primary.json.bak-20261201-120000")" = '{"old":true}' ]
-  [ "$(cat "$tdir/env-local-primary.json.bak-20261201-120000.1")" = '{"old":2}' ]
-  grep -q '00000000-0000-0000-0000-000000000000:' "$tdir/env-local-primary.json"
-
-  printf '11111111-2222 3333-4444-555555555555\n' > "$HOME/.t3/userdata/environment-id"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  grep -q '00000000-0000-0000-0000-000000000000:' "$tdir/env-local-primary.json"
-}
-
-@test "install: Linux implicit defaultTheme skips FIFO, dir, symlink, and lenient settings.json while explicit DOTFILES_T3_THEME rejects them" {
-  local sfile="$HOME/.t3/userdata/settings.json"
-
-  DOTFILES_OS=linux-gnu run_install --dry-run
-  [ "$status" -eq 0 ]
-  [[ $output == *"+ merge defaultTheme=env-remote into $sfile (when unset)"* ]] || false
-
-  mkdir -p "$HOME/.t3/userdata"
-  python3 -c 'import os,sys; os.mkfifo(sys.argv[1])' "$sfile"
-  DOTFILES_OS=linux-gnu run python3 -c '
-import subprocess, sys
-p = subprocess.run([sys.argv[1]], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
-sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
-' "$DOTFILES/install.sh"
-  [ "$status" -eq 0 ]
-  [[ $output == *"not a regular file"* ]] || false
-  [ -p "$sfile" ]
-
-  DOTFILES_OS=linux-gnu DOTFILES_T3_THEME=env-local-primary run python3 -c '
-import subprocess, sys
-p = subprocess.run([sys.argv[1]], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
-sys.stdout.write(p.stdout); sys.stderr.write(p.stderr); sys.exit(p.returncode)
-' "$DOTFILES/install.sh"
-  [ "$status" -eq 1 ]
-  [[ $output == *"T3 settings merge failed"* ]] || false
-  [ -p "$sfile" ]
-
-  rm -f "$sfile"
-  mkdir -p "$sfile"
-  DOTFILES_OS=linux-gnu run_install
-  [ "$status" -eq 0 ]
-  [[ $output == *"not a regular file"* ]] || false
-  [ -d "$sfile" ]
-  [ -z "$(ls -A "$sfile")" ]
-
-  DOTFILES_OS=linux-gnu DOTFILES_T3_THEME=env-local-primary run_install
-  [ "$status" -eq 1 ]
-  [[ $output == *"T3 settings merge failed"* ]] || false
-  [ -d "$sfile" ]
-  [ -z "$(ls -A "$sfile")" ]
-
-  rmdir "$sfile"
-  printf '// comment\n{"defaultTheme":"iris",}\n' > "$BATS_TEST_TMPDIR/real-settings.json"
-  ln -s "$BATS_TEST_TMPDIR/real-settings.json" "$sfile"
-  DOTFILES_OS=linux-gnu run_install
-  [ "$status" -eq 0 ]
-  [[ $output == *"not a regular file"* ]] || false
-  [ -L "$sfile" ]
-
-  rm -f "$sfile"
-  cp "$BATS_TEST_TMPDIR/real-settings.json" "$sfile"
-  DOTFILES_OS=linux-gnu run_install
-  [ "$status" -eq 0 ]
-  [[ $output == *"not a valid JSON object, leaving untouched"* ]] || false
-  [[ $(cat "$sfile") == *"// comment"* ]] || false
-
-  # Linux skips implicit defaultTheme on desktop-owned userdata while merging server/client fragments, and warns/skips obstructed themes dir.
-  rm -f "$sfile" "$HOME/.t3/userdata/client-settings.json"
-  echo '{}' > "$HOME/.t3/userdata/desktop-settings.json"
-  DOTFILES_OS=linux-gnu run_install
-  [ "$status" -eq 0 ]
-  jq -e '(.defaultTheme // "") == "" and .fastWorktreeCheckout == true' "$sfile" >/dev/null
-  jq -e '.chatWidth == "wide" and .speechTranslateToEnglish == true' "$HOME/.t3/userdata/client-settings.json" >/dev/null
-
-  rm -rf "$HOME/.t3/userdata/themes"
-  printf 'blocker\n' > "$HOME/.t3/userdata/themes"
-  DOTFILES_OS=linux-gnu run_install
-  [ "$status" -eq 0 ]
-  [[ $output == *"is not a directory"* ]] || false
-  [ -f "$HOME/.t3/userdata/themes" ]
-  DOTFILES_T3_THEME=env-local-primary run_install
-  [ "$status" -eq 1 ]
-  [[ $output == *"is not a directory"* ]] || false
-}
-
-@test "install: keeps T3 voice dictionaries that cannot be merged safely" {
-  local cfile="$HOME/.t3/userdata/client-settings.json"
-  mkdir -p "${cfile%/*}"
-
-  jq -n '{speechCustomWords: [range(100) | {term: ("local" + tostring), aliases: []}]}' > "$cfile"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  jq -e '.chatWidth == "wide" and (.speechCustomWords | length == 100 and .[0].term == "local0")' "$cfile" >/dev/null
-
-  jq -n '{speechCustomWords: [{term: "In\u212A Meridian", aliases: ["\uFEFFT3"]}]}' > "$cfile"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  jq -e '.chatWidth == "wide" and .speechCustomWords == [{term: "In\u212A Meridian", aliases: ["\uFEFFT3"]}]' "$cfile" >/dev/null
-}
-
-@test "install: merges T3 client-settings, server settings, and existing keybindings idempotently with safety guards" {
-  local udir="$HOME/.t3/userdata"
-  local cfile="$udir/client-settings.json"
-  local kfile="$udir/keybindings.json"
-  mkdir -p "$udir"
-
-  cat > "$udir/settings.json" <<'EOF'
-{"favorites":[{"provider":"codex","model":"gpt-6.2-sol"},{"provider":"antigravity","model":"gemini-4-neon"},{"provider":"antigravity","model":"gemini-4-neon"}]}
-EOF
-  cat > "$cfile" <<'EOF'
-{"voiceMicrophone":"Built-in","favorites":[{"provider":"codex","model":"gpt-6.2-sol"},{"provider":"antigravity","model":"gemini-4-neon"}],"speechCustomWords":[{"term":"t3","aliases":["old alias"]},{"term":"MyCustom","aliases":["my custom"]}]}
-EOF
-  chmod 600 "$cfile"
-
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [ "$(file_mode "$cfile")" = "600" ]
-  [ -f "$udir"/client-settings.json.bak-* ]
-  [ "$(file_mode "$udir"/client-settings.json.bak-*)" = "600" ]
-  jq -e '.continueThreadsAfterServerUpdate == true and .sidebarAutoSettleOnMerge == true and .sidebarAutoSettleAfterDays == 7 and (.favorites | length == 6 and .[0].model == "claude-opus-5-5" and .[1].model == "gpt-6.2-sol" and .[5].model == "gemini-4-neon")' "$udir/settings.json" >/dev/null
-  jq -e '.voiceMicrophone == "Built-in" and .diffLayout == "split" and .diffFilesCollapsed == false and .timestampFormat == "24-hour" and (.favorites | length == 2 and .[0].model == "gpt-6.2-sol" and .[1].model == "gemini-4-neon") and .chatWidth == "wide" and .fontFamilyCode != "" and (.speechCustomWords | length == 15)' "$cfile" >/dev/null
-  jq -e '(.speechCustomWords | map([.term] + .aliases) | flatten | map(ascii_downcase)) as $all | ($all | length) == ($all | unique | length)' "$cfile" >/dev/null
-  jq -e 'length == 11 and any(.[]; .command == "script.check.run" and .key == "ctrl+shift+r" and .when == "!terminalFocus && isMac") and any(.[]; .command == "script.check.run" and .key == "ctrl+alt+r" and .when == "!terminalFocus && !isMac") and any(.[]; .command == "composer.cycleHost" and .key == "ctrl+shift+h" and .when == "!terminalFocus && isMac") and any(.[]; .command == "rightPanel.toggleMaximized" and .key == "ctrl+shift+b" and .when == "!terminalFocus && isMac")' "$kfile" >/dev/null
-
-  local before_backups
-  before_backups=$(count_backups)
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [ "$(count_backups)" -eq "$before_backups" ]
-  [[ $output == *"$cfile (unchanged)"* ]] || false
-
-  # Unmigrated server settings (favorites null or absent) migrate legacy client-only favorites, and an empty client-settings.json does not break settings.json.
-  printf '{"favorites":null}\n' > "$udir/settings.json"
-  cat > "$cfile" <<'EOF'
-{"favorites":[{"provider":"antigravity","model":"gemini-4-carbon"},{"provider":"antigravity","model":"gemini-4-neon"}]}
-EOF
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  jq -e '.favorites | length == 6 and .[0].model == "claude-opus-5-5" and .[5].model == "gemini-4-neon"' "$udir/settings.json" >/dev/null
-
-  : > "$cfile"
-  rm -f "$udir/settings.json"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  jq -e '.favorites | length == 5 and .[0].model == "claude-opus-5-5"' "$udir/settings.json" >/dev/null
-  jq -e '.chatWidth == "wide"' "$cfile" >/dev/null
-
-  # An empty keybindings array is populated with the custom bindings.
-  printf '[]\n' > "$kfile"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  jq -e 'length == 11' "$kfile" >/dev/null
-
-  # Populated keybindings array keeps unrelated entries, replaces matching commands across when conditions, preserves mode, and stays idempotent.
-  cat > "$kfile" <<'EOF'
-[{"key":"mod+b","command":"sidebar.toggle"},{"key":"ctrl+alt+shift+h","command":"composer.cycleHost","when":"!terminalFocus"},{"key":"ctrl+x","command":"thread.stop","when":"!terminalFocus"}]
-EOF
-  rm -f "$kfile".bak-*
-  chmod 600 "$kfile"
-
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [ "$(file_mode "$kfile")" = "600" ]
-  [ -f "$udir"/keybindings.json.bak-* ]
-  [ "$(file_mode "$udir"/keybindings.json.bak-*)" = "600" ]
-  jq -e 'length == 12 and (map(select(.command == "sidebar.toggle")) | length == 1) and (map(select(.command == "composer.cycleHost")) | length == 2 and all(.[]; .key != "ctrl+alt+shift+h")) and (map(select(.command == "thread.stop")) | length == 1 and .[0].key == "mod+.")' "$kfile" >/dev/null
-
-  before_backups=$(count_backups)
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [ "$(count_backups)" -eq "$before_backups" ]
-  [[ $output == *"$kfile (unchanged)"* ]] || false
-
-  # Symlink, directory, and invalid JSON on client-settings and keybindings warn and stay untouched.
-  rm -f "$cfile" "$kfile"
-  printf '{ bad' > "$cfile"
-  mkdir -p "$kfile"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [[ $output == *"skip $cfile: not a valid JSON object"* ]] || false
-  [[ $output == *"skip $kfile: not a regular file"* ]] || false
-  [ "$(cat "$cfile")" = '{ bad' ]
-  [ -d "$kfile" ]
-
-  rm -rf "$cfile" "$kfile"
-  printf '{"chatWidth":"full"}\n' > "$BATS_TEST_TMPDIR/real-client.json"
-  ln -s "$BATS_TEST_TMPDIR/real-client.json" "$cfile"
-  printf '{ bad' > "$kfile"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [[ $output == *"skip $cfile: not a regular file"* ]] || false
-  [[ $output == *"skip $kfile: not a valid JSON array"* ]] || false
-  [ -L "$cfile" ]
-  [ "$(cat "$kfile")" = '{ bad' ]
-
-  # Obstructed ~/.t3/userdata skips T3 config safely unless DOTFILES_T3_THEME is explicit.
-  rm -rf "$udir"
-  printf 'blk\n' > "$udir"
-  DOTFILES_OS=darwin24 run_install
-  [ "$status" -eq 0 ]
-  [[ $output == *"skip T3 Code config: $udir is not a directory"* ]] || false
-  [ -f "$udir" ]
-  DOTFILES_T3_THEME=ink-meridian-primary run_install
-  [ "$status" -eq 1 ]
-  [[ $output == *"skip T3 Code config: $udir is not a directory"* ]] || false
 }
 
 @test "install: Codex hooks keep prior event order and merge once without editing trust" {
@@ -1767,14 +1192,13 @@ STUB
   export PATH="$stubs:$PATH"
 }
 
-@test "install: DOTFILES_SSD_DIR creates the drive folders, points T3 worktrees there and is kept on re-run" {
+@test "install: DOTFILES_SSD_DIR creates the drive folders and is kept on re-run" {
   export DOTFILES_SSD_MOUNT_CHECK=0
   ssd="$BATS_TEST_TMPDIR/Volumes/Drive"
   mkdir -p "$ssd"
   DOTFILES_SSD_DIR="$ssd//" run_install
   [ "$status" -eq 0 ]
   [ -d "$ssd/worktrees" ] && [ -d "$ssd/cargo-home" ]
-  jq -e --arg w "$ssd/worktrees" '.worktreesDirectory == $w and .fastWorktreeCheckout == true' "$HOME/.t3/userdata/settings.json" >/dev/null
   grep -qx "DOTFILES_SSD_DIR=$ssd" "$HOME/.config/dotfiles/config"
   run_install
   [ "$status" -eq 0 ]
@@ -1793,7 +1217,6 @@ STUB
   [ "$status" -eq 0 ]
   [[ $output == *"$ssd is not mounted"* ]] || false
   [ ! -e "$ssd/worktrees" ] && [ ! -e "$ssd/cargo-home" ]
-  jq -e --arg w "$ssd/worktrees" '.worktreesDirectory == $w' "$HOME/.t3/userdata/settings.json" >/dev/null
 }
 
 @test "install: the drive's cargo home links ~/.cargo/config.toml and credentials.toml and keeps its own" {
@@ -1856,14 +1279,6 @@ STUB
   run_install --dry-run
   [ "$status" -eq 0 ]
   [[ $output == *"DOTFILES_SSD_DIR=/Volumes/My Drive"* ]] || false
-}
-
-@test "install: without DOTFILES_SSD_DIR, T3 worktreesDirectory is left as the user set it" {
-  mkdir -p "$HOME/.t3/userdata"
-  printf '{"worktreesDirectory":"/elsewhere"}' > "$HOME/.t3/userdata/settings.json"
-  run_install
-  [ "$status" -eq 0 ]
-  jq -e '.worktreesDirectory == "/elsewhere"' "$HOME/.t3/userdata/settings.json" >/dev/null
 }
 
 @test "install: zsh puts CARGO_HOME on the drive only while it is mounted, also in login shells" {
@@ -1934,7 +1349,6 @@ STUB
   DOTFILES_SSD_DIR="$ssd" DOTFILES_DOCKER_HOST=macbook2 run_install --dry-run
   [ "$status" -eq 0 ]
   [[ $output == *"+ mkdir -p $ssd/worktrees"* ]] || false
-  [[ $output == *"+ set worktreesDirectory=$ssd/worktrees in $HOME/.t3/userdata/settings.json"* ]] || false
   [[ $output == *"+ docker context create macbook2"* ]] || false
   [[ $output == *"+ env -u DOCKER_HOST -u DOCKER_CONTEXT docker context use macbook2"* ]] || false
   [[ $output == *"DOTFILES_SSD_DIR=$ssd, DOTFILES_DOCKER_HOST=macbook2"* ]] || false

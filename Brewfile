@@ -1,18 +1,15 @@
 # On Linux, install.sh --brew drops every cask and every line tagged "# macos-only".
 
 # Terminal
-cask "ghostty"
 cask "font-jetbrains-mono-nerd-font"
 brew "bash"
 brew "tmux"
 brew "zellij"
-brew "nushell"
 brew "btop"
 brew "terminal-notifier"  # macos-only
 
 # Screenshots (./install.sh --shottr frees ⇧⌘3/4/5 for it)
 cask "shottr"
-cask "cleanshot"
 
 # Shell
 brew "starship"
@@ -45,7 +42,6 @@ brew "git-delta"
 brew "gh"                 # GitHub CLI: gh pr create for pushed workspaces
 tap "hewigovens/tap"
 cask "hewigovens/tap/jayjay", trusted: true
-cask "kaleidoscope"
 cask "github"
 
 # Tooling
@@ -56,14 +52,10 @@ brew "just"
 brew "uv"
 brew "prek"
 brew "sccache"
-brew "pyenv"
-brew "rbenv"
 brew "ruff"
 brew "watchman"
 brew "cmake"
-brew "cargo-nextest"
 brew "cargo-binstall"
-brew "poetry"
 brew "ffmpeg"
 brew "mas"                # macos-only: CLI for Mac App Store installs listed in docs/reference/applications.md
 cask "1password"
@@ -76,7 +68,6 @@ cask "xykong/tap/flux-markdown", trusted: true
 cask "zed"
 cask "openinterminal"
 cask "proxyman"
-cask "datagrip"
 cask "spokenly"
 
 # AI
@@ -84,15 +75,9 @@ tap "anomalyco/tap"
 brew "anomalyco/tap/opencode", trusted: true
 cask "claude-code@latest"
 cask "codex"
-brew "ollama"
 cask "antigravity"
 cask "claude"
-cask "chatgpt"
 cask "google-gemini"
-
-# Phone access over Tailscale (see docs/guides/phone-access.md).
-brew "mosh"               # keeps the phone's session through network changes
-brew "herdr"
 
 # Data / messaging (local services run in Docker: see infra/compose.yaml)
 brew "libpq"              # Postgres client tools (keg-only: add $(brew --prefix libpq)/bin to PATH for psql)

@@ -65,30 +65,6 @@ setup() {
 astral-ruff
 astral-ty
 astral-uv
-aws-ai-ml
-aws-amplify
-aws-app-monetization
-aws-auth
-aws-billing-and-cost-management
-aws-cdk
-aws-cdk-blocks
-aws-cloudformation
-aws-compute
-aws-containers
-aws-database
-aws-deployment
-aws-iam
-aws-investigation
-aws-messaging-and-streaming
-aws-networking
-aws-observability
-aws-sdk-js-v3-usage
-aws-sdk-python-usage
-aws-sdk-swift-usage
-aws-security
-aws-serverless
-aws-storage
-aws-well-architected-review
 babysit-prs
 backend-development-api-design-principles
 backend-development-architecture-patterns
@@ -101,11 +77,11 @@ backend-development-temporal-python-testing
 backend-development-workflow-orchestration-patterns
 beautiful-rust-review
 beautiful-typescript
+eng-writing
 frontend-design
 helm-gitops
 kubernetes-skill
 node
-open-code-review
 property-based-testing
 refactor-module
 review-prs
@@ -119,7 +95,6 @@ terraform-test
 tob-rust-review
 ui-ux-pro-max
 vercel-react-best-practices
-visual-pr
 web-design-guidelines
 webapp-testing
 EOF
@@ -210,22 +185,4 @@ EOF
   [[ $output == *'vendor/SKILL.md:2: email address'* ]] || false
   [[ $output == *'aws-demo/notes.md:1: absolute home path'* ]] || false
   [[ $output != *'aws-demo/SKILL.md'* ]] || false
-}
-
-@test "gitleaks allows each vendored placeholder only in the exact file that carries it" {
-  command -v gitleaks >/dev/null || skip "gitleaks not installed"
-  for src in agents/skills/aws-iam/references/aws-iam-policy-generation.md \
-    agents/skills/aws-amplify/references/access-control.md \
-    agents/skills/aws-amplify/references/backend-local-dev-server.md \
-    agents/skills/aws-observability/references/cloudwatch-omni/context-graph.md; do
-    repo="$BATS_TEST_TMPDIR/gl-${src//\//_}"
-    mkdir -p "$repo/$(dirname "$src")" "$repo/agents/skills/aws-demo"
-    cp "$REPO_ROOT/$src" "$repo/$src"
-    cd "$repo"
-    run gitleaks dir . --config "$REPO_ROOT/.gitleaks.toml" --no-banner
-    [ "$status" -eq 0 ] || { echo "flagged in place: $src"; return 1; }
-    cp "$REPO_ROOT/$src" "$repo/agents/skills/aws-demo/SKILL.md"
-    run gitleaks dir . --config "$REPO_ROOT/.gitleaks.toml" --no-banner
-    [ "$status" -ne 0 ] || { echo "allowed outside its file: $src"; return 1; }
-  done
 }

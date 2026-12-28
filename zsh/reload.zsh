@@ -1,13 +1,7 @@
 # reload: check every config, then restart zsh to apply the shell side.
 # jj, mise and starship read their config on every command or prompt, so they need nothing.
-# Ghostty is only validated: its reload action has no safe trigger from a shell.
 reload() {
-  local f ghostty=${GHOSTTY_BIN:-/Applications/Ghostty.app/Contents/MacOS/ghostty}
-  (( $+commands[ghostty] )) && [[ -z ${GHOSTTY_BIN:-} ]] && ghostty=${commands[ghostty]}
-  if [[ -x $ghostty ]]; then
-    "$ghostty" +validate-config || return 1
-    echo "ghostty: config valid, press cmd+shift+, to apply it"
-  fi
+  local f
   if (( $+commands[jj] )) && ! jj config list >/dev/null 2>&1; then
     echo "reload: jj config is invalid, see: jj config list" >&2; return 1
   fi

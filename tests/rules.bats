@@ -24,14 +24,6 @@ MARKER='Shared rules marker: agents-rules-3f9c2a71'
   done
 }
 
-@test "rules: cursor/dotfiles-shared-rules.mdc applies globally and enforces operator authorship and PR assignee" {
-  local f="$REPO_ROOT/cursor/dotfiles-shared-rules.mdc"
-  [ -f "$f" ]
-  grep -qF 'alwaysApply: true' "$f"
-  grep -qF 'Co-Authored-By:' "$f"
-  grep -qF -- '--assignee @me' "$f"
-}
-
 @test "rules: the shared file names no tool-only feature outside the Codex section" {
   run sed '/^## Codex only/,$d' "$(SHARED)"
   [[ $output != *AskUserQuestion* ]] || false

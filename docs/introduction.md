@@ -6,13 +6,13 @@ in its own jj workspace.
 Two agents in one checkout overwrite each other's files and mix their changes
 into one diff. Here each agent gets a jj workspace of its own, a separate
 directory next to the repo with its own working copy, sharing the repo's
-history. You start an agent with `jwc <name>`, watch it in a Ghostty split,
+history. You start an agent with `jwc <name>`, watch it in a terminal pane,
 review its changes from the main checkout and push them as a bookmark named
 after the workspace. The rest of the setup exists to make that loop fast and
 hard to get wrong.
 
 It is written for one engineer on a Mac who runs Claude Code in several
-splits at once, on services that talk to Redis and
+panes at once, on services that talk to Redis and
 Kafka. It assumes:
 
 - macOS on Apple Silicon, with [Homebrew](https://brew.sh) at
@@ -34,10 +34,9 @@ Kafka. It assumes:
 
 ## The pieces
 
-Ghostty is the terminal: splits on `cmd+d` and `cmd+shift+d`, 10 MB of
-scrollback, a notification named after the workspace when an agent finishes or waits
-for input, and one when a command that ran longer than 30 seconds finishes in
-an unfocused split. zsh
+Rex is the terminal, with one pane per agent. A notification named after the
+workspace arrives when an agent finishes or waits for input, sent by Claude
+Code's hooks. zsh
 loads fzf, zoxide, starship and mise, and sources the linked zsh snippets for
 shell functions: `jw`, `jwc`, `jws`, `jwst`, `jwl`, `jwrm`, `jsync`, `jdone`,
 `jpush` and `jland` for workspaces, `sign-as` for the commit identity,

@@ -1,6 +1,6 @@
 # Shared agent rules
 
-These rules apply to every coding agent I run (Claude Code, Codex, Antigravity, Cursor, Grok) in
+These rules apply to every coding agent I run (Claude Code, Codex, Antigravity) in
 every project and session. Each tool adds a short part of its own. A project's own `CLAUDE.md`,
 `AGENTS.md` or `GEMINI.md` adds project detail: gates, toolchains, specs, report formats.
 
@@ -146,7 +146,7 @@ Repos with a `.jj/` folder use jj, colocated with git.
 - As soon as feature development or a fix is done, run a single independent code review before
   shipping.
 - Whenever a change touches Rust code, also run a Beautiful Rust review using the installed
-  `beautiful-rust` skill.
+  `beautiful-rust-review` skill.
 
 ## Local infrastructure
 

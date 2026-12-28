@@ -2,20 +2,6 @@
 
 One-page reference for this setup. `<x>` = required, `[x]` = optional. The full detail is in [shell commands](shell-commands.md), [keybindings](keybindings.md), [jj configuration](jj-config.md) and [install.sh](install-sh.md).
 
-## Ghostty
-
-| Key | Action |
-|---|---|
-| `` Cmd+` `` (global) | Toggle quick terminal (drops from top, works from any app) |
-| `Cmd+D` / `Cmd+Shift+D` | New split right / down |
-| `Cmd+Alt+H/J/K/L` | Go to split left / down / up / right |
-| `Cmd+Shift+Enter` | Zoom current split (toggle) |
-| `Cmd+Shift+E` | Equalize splits |
-| `Cmd+Shift+S` | Write screen to a file and paste its path, to hand output to an agent |
-| Left `Option` | Acts as `Alt`/Meta (needed for `Alt-C` and agent TUIs) |
-
-A command that runs longer than 30s in an unfocused split sends a desktop notification and rings the bell.
-
 ## Shell
 
 | Command / key | Action |
@@ -27,7 +13,7 @@ A command that runs longer than 30s in an unfocused split sends a desktop notifi
 | `z <dir>` / `z foo bar` | Jump to best-matching frecent dir |
 | `z -` | Back to previous dir |
 | `zi [query]` | Interactive dir picker (fzf) |
-| `reload` | Check every config, then restart zsh. Press `cmd+shift+,` for Ghostty |
+| `reload` | Check every config, then restart zsh |
 
 ## Workflows (`zsh/navi.zsh`)
 
@@ -93,7 +79,6 @@ Repo aliases (`jj/config.toml`):
 | `jj tug` | `bookmark move --from 'closest_bookmark(@)' --to 'work()'` | Move nearest bookmark up to latest work, then `jj git push` |
 | `jj dft [args]` | `diff --tool difft` | Structural diff |
 | `jj dshow [rev]` | `show --tool difft` | Structural show |
-| `jj ks [args]` | `diff --tool ks` | Kaleidoscope GUI diff |
 | `work()` | `heads(::@ & mutable() & ~empty())` | Latest non-empty change in your stack |
 | `closest_bookmark(to)` | `heads(::to & bookmarks() & mutable())` | Nearest mutable bookmark (never trunk) |
 
@@ -103,7 +88,6 @@ Repo aliases (`jj/config.toml`):
 |---|---|
 | `jjui` | jj TUI (`?` for keys) |
 | `jj dft` / `jj dshow [rev]` | difftastic diff / show |
-| `jj ks [args]` | Kaleidoscope GUI diff |
 | `git dft [args]` | difftastic for git (`-c diff.external=difft diff`) |
 
 difftastic is opt-in. Agents use plain `jj diff --git`. See [Review and land agent work](../guides/review-and-land.md) and [why difftastic is opt-in](../explanation/design.md#why-difftastic-is-opt-in).

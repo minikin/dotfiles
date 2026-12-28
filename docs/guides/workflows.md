@@ -33,9 +33,9 @@ when you have a navi config file of your own (`navi info config-path`).
 If `Ctrl-G` opens another app instead, that app has a global shortcut on the
 same key and macOS gives it the key first. Change the shortcut in that app.
 
-Ghostty has no key for the palette. In a split where Claude Code runs, keys
-go to Claude Code, not zsh, so a Ghostty binding would do nothing useful
-there.
+`Ctrl-G` reaches zsh only at the prompt. In a pane where Claude Code runs,
+keys go to Claude Code, not zsh, so a terminal binding would do nothing
+useful there.
 
 ## What ships
 

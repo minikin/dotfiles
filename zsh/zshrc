@@ -36,7 +36,6 @@ _cached_init() {
   source $f
 }
 COMPLETE=zsh _cached_init jj
-_cached_init t3 --completions zsh
 
 source $HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 

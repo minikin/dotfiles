@@ -35,8 +35,9 @@ Repeat until the PR is `MERGED`, `CLOSED`, or blocked on a user decision:
      base (`git merge <remote>/<baseRefName> --no-edit` in git, or `jj new <headRefName>@<remote>
      <baseRefName>@<remote> -m "Merge <baseRefName>"` and `jj bookmark move <headRefName> --to @`
      in `.jj/` repos), resolve conflicts cleanly, run affected repo gates, and push fast-forward
-     (`git push <remote> HEAD:<headRefName>` or `jj git push -b <headRefName>`). For fork PRs,
-     push only to the fork remote when `maintainerCanModify` is true.
+     (`git push <remote> HEAD:<headRefName>` or `jj git push -b <headRefName>` from a plain main
+     checkout. If a workspace or worktree hook blocks pushing, hand off `jpush`/`jland` to the
+     user). For fork PRs, push only to the fork remote when `maintainerCanModify` is true.
    - If push fails due to missing GitHub `workflow` OAuth scope on a clean base merge, use
      `gh pr update-branch <num>` and fast-forward locally. Otherwise keep the commit and tell the
      user the exact push command.

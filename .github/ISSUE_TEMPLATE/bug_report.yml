@@ -49,7 +49,6 @@ body:
         - SETUP_PROMPT.md in Claude Code
         - a shell command (jw, jwc, jws, jwl, jwrm, jpush, sign-as, infra)
         - jj aliases or revsets (tug, stack, dft, dshow, work())
-        - Ghostty config or keybindings
         - Claude Code status line or settings
         - just check, lint, test or secrets
         - other
@@ -92,14 +91,14 @@ body:
       description: Run `just drift` in the dotfiles checkout
       render: text
       placeholder: |
-        linked       ~/.config/ghostty/config
+        linked       ~/.config/zsh/jj.zsh
         DIFFERS      ~/.zshrc
 
   - type: textarea
     id: versions
     attributes:
       label: Tool versions
-      description: The ones involved, for example `jj --version`, `mise --version`, `ghostty --version`, `zsh --version`, `docker --version`
+      description: The ones involved, for example `jj --version`, `mise --version`, `zsh --version`, `docker --version`
       render: text
       placeholder: |
         jj 0.46.0

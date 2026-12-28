@@ -294,7 +294,7 @@ echo "== external SSD (DOTFILES_SSD_DIR)"
 if [[ -z $SSD_DIR ]]; then
   echo "skip no DOTFILES_SSD_DIR"
 elif ! is_mounted "$SSD_DIR"; then
-  echo "warn $SSD_DIR is not mounted: new T3 worktrees fail until it is, CARGO_HOME falls back to ~/.cargo" >&2
+  echo "warn $SSD_DIR is not mounted: CARGO_HOME falls back to ~/.cargo" >&2
 else
   for d in worktrees cargo-home; do
     if [[ -d $SSD_DIR/$d ]]; then echo "ok   $SSD_DIR/$d"; else run mkdir -p "$SSD_DIR/$d"; fi
@@ -381,10 +381,15 @@ retire_shipwright() {
     replace_if_changed "$file" "$tmp"
   done
   for link in "$HOME/.local/bin/shipwright" "$HOME/.config/dotfiles/shipwright-hook.sh" \
-    "$HOME/.config/dotfiles/shipwright-common.sh"; do
+    "$HOME/.config/dotfiles/shipwright-common.sh" \
+    "$HOME/.config/zsh/rex.zsh" "$HOME/.local/bin/t3-server-setup" \
+    "$HOME/.config/git/ssh-sign-fleet" "$HOME/.cursor/rules/dotfiles-shared-rules.mdc" \
+    "$HOME/.config/ghostty/config"; do
     target=$(readlink "$link" 2>/dev/null) || continue
     case $target in
-      */bin/shipwright | */agents/shipwright/hooks/*.sh) run rm "$link" ;;
+      */bin/shipwright | */agents/shipwright/hooks/*.sh | \
+      */zsh/rex.zsh | */bin/t3-server-setup | */bin/ssh-sign-fleet | \
+      */cursor/dotfiles-shared-rules.mdc | */ghostty/config) run rm "$link" ;;
     esac
   done
 }

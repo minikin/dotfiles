@@ -148,5 +148,5 @@ session shows them. The script prints names, never values, and never a jj
 name, email or key, or a path under `$HOME` other than as `~/...`. The exit status is 0 with no `FAIL` line, 1 with one, and 2 for
 an unknown argument.
 
-On a new Mac the checks also need the skills, plugins and MCP servers in
-[Agent skills, plugins and MCP servers](../install.md#agent-skills-plugins-and-mcp-servers).
+On a new Mac the checks also need the skills and plugins in
+[Agent skills and plugins](../install.md#agent-skills-and-plugins).

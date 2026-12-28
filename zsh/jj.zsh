@@ -145,7 +145,6 @@ _jw_setup() {
     elif [[ -f package-lock.json ]];        then _run npm ci
     fi
     [[ -f uv.lock ]]      && _run uv sync
-    [[ -f poetry.lock ]]  && _run poetry install
     [[ -f go.mod ]]       && _run go mod download
     [[ -f Gemfile.lock ]] && _run bundle install
     true

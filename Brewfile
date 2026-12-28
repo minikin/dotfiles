@@ -4,7 +4,6 @@
 cask "font-jetbrains-mono-nerd-font"
 brew "bash"
 brew "tmux"
-brew "zellij"
 brew "btop"
 brew "terminal-notifier"  # macos-only
 
@@ -21,7 +20,6 @@ brew "navi"               # Ctrl-G: saved workflows from navi/*.cheat
 brew "jq"
 brew "ripgrep"
 brew "atuin"
-brew "carapace"
 brew "coreutils"
 brew "fd"
 brew "flock"
@@ -83,7 +81,6 @@ cask "google-gemini"
 brew "libpq"              # Postgres client tools (keg-only: add $(brew --prefix libpq)/bin to PATH for psql)
 brew "redis"              # redis-cli (server runs in Docker)
 brew "kcat"               # Kafka produce/consume/metadata
-cask "redis-insight"
 brew "mkcert"
 brew "pinentry-mac"       # macos-only
 

@@ -31,7 +31,6 @@ body:
     attributes:
       label: Area
       options:
-        - Ghostty
         - zsh, prompt or shell commands
         - jj workspaces or aliases
         - mise or project tools

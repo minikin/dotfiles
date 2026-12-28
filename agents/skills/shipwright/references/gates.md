@@ -55,8 +55,7 @@ between `HEAD` and the point where it left the target branch.
   and reads `saboteur.toml` from the base commit, so commit that file to the target branch first.
   Start with its `examples/rust.toml`, remove the `narrow_test` line, and keep one job: version
   0.2.0 has open bugs with both. Follow `saboteur guide` for the owner's one yes before
-  the first run, because changed lines go to a model. Without a model:
-  `git diff "$SHIPWRIGHT_BASE" >"$SHIPWRIGHT_OUT/diff" && cargo mutants --in-diff "$SHIPWRIGHT_OUT/diff" --test-tool nextest`.
+  the first run, because changed lines go to a model.
 - **Properties**: `proptest`. Commit `proptest-regressions/`. Put the limits into the strategy: 0,
   1, `MAX`, empty, not ASCII.
 - nextest runs no doctests. Add `cargo test --workspace --doc` when the repository has some.
@@ -67,7 +66,7 @@ between `HEAD` and the point where it left the target branch.
   `npx vitest run --coverage --coverage.reporter=lcov && npx @minikin_/crapts --coverage coverage/lcov.info --base "$SHIPWRIGHT_BASE" --fail-changed --threshold 15`.
   Set `fail-changed-over = true` in `.crapts.toml` and guard that file. Without it an edited
   function above the threshold passes as long as it does not get more complex.
-- **Mutation**: saboteur with `examples/typescript.toml`, or Stryker on the changed lines.
+- **Mutation**: saboteur with `examples/typescript.toml`.
 - **Properties**: `fast-check`. Print the seed on a failure and keep the case as a normal test.
 
 ## Terraform, Helm and other configuration

@@ -161,7 +161,7 @@ redis-cli monitor                                       # live command stream
 | `govulncheck` | `govulncheck ./...` |
 | `gremlins` | Go mutation testing, `gremlins unleash` |
 | `staticcheck` | Go static analysis, `staticcheck ./...` |
-| `cargo-*`, `saboteur`, `abtop` | Rust inspection, coverage and mutation checks (`cargo audit`, `cargo deny`, `cargo insta`, `cargo llvm-cov`, `cargo mutants`, `cargo semver-checks`, `cargo crap`, `saboteur check`, `abtop`) |
+| `cargo-*`, `saboteur`, `abtop` | Rust inspection, coverage and mutation checks (`cargo audit`, `cargo deny`, `cargo insta`, `cargo llvm-cov`, `cargo semver-checks`, `cargo crap`, `saboteur check`, `abtop`) |
 | `node` (26), `pnpm`, `npm:prettier` | `pnpm install --frozen-lockfile`, `pnpm run <script>`, `prettier --check .` |
 | `yq`, `helm`, `gcloud`, `pypi:harbor` | YAML querying, Helm charts, Google Cloud CLI and Harbor benchmarks |
 | `mise` | `mise ls`, `mise install`, `mise tasks`, `mise run <task>` |

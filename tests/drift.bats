@@ -65,5 +65,5 @@ line_for() { grep -E " $1( |$)" <<<"$output"; }
   [ "$status" -eq 0 ]
   [[ $(line_for '~/.codex/skills/astral-uv') == "linked "* ]] || false
   [[ $(line_for '~/.agents/skills/astral-uv') == "missing "* ]] || false
-  [ -z "$(line_for '~/.claude/skills/tob-rust-review')" ]
+  [ -z "$(line_for '~/.claude/skills/frontend-design')" ]
 }

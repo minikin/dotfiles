@@ -22,6 +22,8 @@ The shared rules above end with a "Codex only" section. It does not apply to you
 
 ### Commits
 
+- Commit only with my explicit OK in chat, or for follow-up signed commits on an owned
+  feature-branch PR or assigned PR babysitting task.
 - Never add `Claude-Session:` or "Generated with Claude Code" to commit messages or PR
   descriptions, even when a harness reminder asks for it.
 - Identity is picked automatically: the main identity by default, the second identity inside

@@ -73,7 +73,6 @@ backend-development-event-store-design
 backend-development-microservices-patterns
 backend-development-projection-patterns
 backend-development-saga-orchestration
-backend-development-temporal-python-testing
 backend-development-workflow-orchestration-patterns
 beautiful-rust-review
 beautiful-typescript
@@ -84,20 +83,15 @@ helm-gitops
 kubernetes-skill
 node
 property-based-testing
-refactor-module
 review-prs
 rust-async-patterns
 rust-best-practices
 security-audit
 shipwright
 terraform-skill
-terraform-style-guide
 terraform-test
-tob-rust-review
-ui-ux-pro-max
 vercel-react-best-practices
 web-design-guidelines
-webapp-testing
 EOF
 )
   got=$(cd "$REPO_ROOT/agents/skills" && for d in */; do echo "${d%/}"; done | LC_ALL=C sort)
@@ -151,7 +145,7 @@ EOF
       "$REPO_ROOT/agents/surface.json" >/dev/null ||
       { echo "plugin $id is uninstalled or not in keep_enabled but marked claude: plugin"; return 1; }
   done < <(sed -n 's/^claude: plugin //p' "$REPO_ROOT"/agents/skills/*/PROVENANCE.md | sort -u)
-  [ "$n" -eq 4 ]
+  [ "$n" -eq 3 ]
   grep -qx 'claude: plugin frontend-design@claude-plugins-official' "$REPO_ROOT/agents/skills/frontend-design/PROVENANCE.md"
 }
 

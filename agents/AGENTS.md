@@ -91,17 +91,23 @@ Repos with a `.jj/` folder use jj, colocated with git.
 - Every commit is signed. Never `--no-gpg-sign` or `-c commit.gpgsign=false`, and never change
   `signing.*` in jj config.
 - Identity is picked automatically per folder. Switch it with `sign-as` only when I ask.
-- Push, open a PR, or move or delete a bookmark only with my explicit OK in chat, for that action
-  or for a task I described.
-- When I explicitly assign a PR babysitting task on a feature branch (never `main`, never merging),
-  fixing review comments or CI failures includes creating signed commits, pushing updates to that
-  PR branch, replying to threads, and resolving fixed threads. Stop only if commit signing needs my
-  interaction or if a scope or product decision is needed. In a git worktree, push with explicit
-  fast-forward `git push <remote> <src>:<dst>` (never `main`, never force-push). jj workspaces
-  stay blocked, so ask me to push from the main checkout or via `jpush`/`jland`.
-- After fixing a PR review finding and posting a reply (or an evidence-based rejection), verify the
-  reply posted and resolve the review thread on GitHub via `resolveReviewThread`.
-- Push to main, merge, tag or publish only when I ask for that exact action.
+- Never push directly to `main` (or the repo's default branch), never force-push any branch, and
+  never tag or publish without my explicit OK in chat.
+- Push a new feature branch, open a PR, or move or delete a bookmark (except advancing an owned
+  PR's feature bookmark) only with my explicit OK in chat, for that action or for a task I
+  described.
+- Once you open a non-draft PR on a feature branch (or I assign a PR babysitting task), you own
+  that PR through merge without needing my intervention: keep the branch synced with its base, fix
+  CI failures and valid review findings (bot and human) with signed fast-forward commits on that
+  feature branch, reply concisely to threads, verify replies posted, resolve fixed or
+  evidence-backed rejected threads via `resolveReviewThread`, and merge via `gh pr merge` (never
+  `--admin` or `--auto`) once expected CI checks pass, required approvals are met with no changes
+  requested, the branch is mergeable, and zero unresolved threads remain. Stop and ask me only if
+  commit signing needs my interaction, remote history diverged, a workspace or worktree hook blocks
+  pushing (`jpush`/`jland`), an optional non-blocking suggestion would dismiss a human approval, or
+  a scope or product decision is needed. Push from a plain checkout with explicit fast-forward
+  `git push <remote> <src>:<dst>` or `jj git push -b <branch>` (never the default branch, never
+  force-push).
 - When to commit is in your tool's own part.
 
 ## Projects, gates and tools
@@ -175,7 +181,7 @@ Repos with a `.jj/` folder use jj, colocated with git.
 Codex reads this file directly and has no part of its own, so its rules are here. Claude Code and
 Antigravity skip this section.
 
-- Do not create or amend commits without my explicit permission, except on an explicitly assigned
-  PR babysitting task on a non-main branch as stated above.
+- Do not create or amend commits without my explicit permission in chat, except follow-up signed
+  commits on a non-default feature-branch PR you opened with my OK or were assigned to babysit.
 - Permission to edit code, run autonomously, or run tests does not itself grant permission to
   commit, amend or push.

@@ -30,7 +30,7 @@ Only apply the lenses triggered by the changed files. Never report style or form
 | Lens | Trigger | Focus and explicit exclusions |
 | --- | --- | --- |
 | **Correctness & State** | Always on non-trivial code | Logic bugs, edge cases, error paths, state transitions, broken invariants. Exclude naming and style. |
-| **Security & Trust Boundaries** | Auth, IAM, API routes, crypto, `unsafe`, FFI, input parsing | Authz/authn gaps, injection, secret leaks, unsafe soundness. Apply `security-audit` or `tob-rust-review`. |
+| **Security & Trust Boundaries** | Auth, IAM, API routes, crypto, `unsafe`, FFI, input parsing | Authz/authn gaps, injection, secret leaks, unsafe soundness. Apply `security-audit`. |
 | **Concurrency & Performance** | Async/Tokio, locks, DB queries, React effects, hot loops | Deadlocks, lock across `.await`, cancellation hazards, N+1 queries, unbounded spawns, memory leaks. |
 | **Contract & Migration Safety** | Schemas, SQL migrations, wire protocols, public APIs | Breaking changes, duplicate migration numbers, semantic merge skew against live default branch. |
 

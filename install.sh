@@ -244,9 +244,6 @@ link agents/AGENTS.md         "$HOME/.config/dotfiles/AGENTS.md"   # agy include
 while IFS=$'\t' read -r skill_src skill_dest; do
   link_skill "$skill_src" "$skill_dest"
 done < <(bash "$REPO/scripts/skill-links.sh" "$REPO")
-link agents/shipwright/hooks/dispatch.sh "$HOME/.config/dotfiles/shipwright-hook.sh"
-link agents/shipwright/hooks/common.sh "$HOME/.config/dotfiles/shipwright-common.sh"
-link bin/shipwright "$HOME/.local/bin/shipwright"
 link agy/GEMINI.md            "$HOME/.gemini/GEMINI.md"
 link agy/guard-agents.zsh     "$HOME/.gemini/config/hooks/dotfiles-guard-agents.zsh"
 link bin/agent-preflight      "$HOME/.local/bin/agent-preflight"
@@ -367,31 +364,33 @@ else
   replace_if_changed "$SETTINGS" "$tmp"
 fi
 
-echo "== Codex hooks (merge, keeping existing event entries and their order)"
-CODEX_HOOKS=$HOME/.codex/hooks.json
-if (( DRY )); then
-  echo "+ merge codex/hooks.fragment.json into $CODEX_HOOKS"
-else
-  mkdir -p "${CODEX_HOOKS%/*}"
-  if [[ -e $CODEX_HOOKS || -L $CODEX_HOOKS ]] && [[ ! -f $CODEX_HOOKS ]]; then
-    echo "Codex hooks merge failed: $CODEX_HOOKS is not a regular file" >&2
-    exit 1
-  fi
-  tmp=$(merge_tmp "$CODEX_HOOKS")
-  # Preserve offsets of existing hooks because Codex trust is tied to their positions.
-  jq -n --slurpfile cur <(if [[ -f $CODEX_HOOKS ]]; then cat "$CODEX_HOOKS"; fi) \
-    --slurpfile add "$REPO/codex/hooks.fragment.json" '
-    (if $cur == [] then {} else $cur[0] end) as $c
-    | if ($c | type) != "object" or ($c.hooks // {} | type) != "object" then
-        error("expected a hooks object")
-      else $c end
-    | reduce ($add[0].hooks | to_entries[]) as $e (.;
-        .hooks[$e.key] = (reduce $e.value[] as $entry ((.hooks[$e.key] // []);
-          if any(.[]; . == $entry) then . else . + [$entry] end)))
-  ' >"$tmp" || { rm -f "$tmp"; echo "Codex hooks merge failed. $CODEX_HOOKS untouched" >&2; exit 1; }
-  replace_if_changed "$CODEX_HOOKS" "$tmp"
-fi
-echo "In Codex, run /hooks to review and trust the Shipwright hooks."
+# Shipwright used to install hooks and a CLI. The merge above only adds, so its old entries would
+# stay in the settings and call a missing script on every tool call.
+retire_shipwright() {
+  local file link target tmp
+  for file in "$SETTINGS" "$HOME/.codex/hooks.json"; do
+    if [[ ! -f $file ]] || ! grep -qF '/shipwright-hook.sh' "$file"; then continue; fi
+    if (( DRY )); then echo "+ remove the old Shipwright hooks from $file"; continue; fi
+    tmp=$(merge_tmp "$file")
+    jq '.hooks |= (map_values(map(
+          if any(.hooks[]?; (.command // "") | endswith("/shipwright-hook.sh")) then
+            .hooks |= map(select((.command // "") | endswith("/shipwright-hook.sh") | not))
+            | select(.hooks != [])
+          else . end)) | with_entries(select(.value != [])))' "$file" >"$tmp" ||
+      { rm -f "$tmp"; echo "cannot remove the old Shipwright hooks; $file untouched" >&2; exit 1; }
+    replace_if_changed "$file" "$tmp"
+  done
+  for link in "$HOME/.local/bin/shipwright" "$HOME/.config/dotfiles/shipwright-hook.sh" \
+    "$HOME/.config/dotfiles/shipwright-common.sh"; do
+    target=$(readlink "$link" 2>/dev/null) || continue
+    case $target in
+      */bin/shipwright | */agents/shipwright/hooks/*.sh) run rm "$link" ;;
+    esac
+  done
+}
+
+echo "== old Shipwright hooks and links (removed if present)"
+retire_shipwright
 
 merge_agy_hooks() {
   local dest=$1 tmp

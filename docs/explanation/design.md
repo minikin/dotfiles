@@ -263,16 +263,18 @@ on every prompt.
 
 ## Shipwright
 
-Projects opt in with their own gate commands and protected paths. The owner
-trusts the config hash before commands can run. The hash also covers the
-local gate scripts in `.agents/shipwright/`, because the config only names
-them. Trust belongs to the repository rather than a worktree, so parallel
-agents in new worktrees inherit it while a different clone does not. A task
-retains that hash and its gate list so changes to the config or its scripts
-need renewed owner trust.
+Projects opt in with their own gate commands and path rules. One command
+runs them on the commits of the branch, and its exit code is the only
+evidence. Nothing is recorded, so nothing can go stale or be recorded by
+hand.
 
-Design approval follows the design artifact. Gate and final review
-evidence follow a clean Git tree. The final audit checks the full task
-commit range so a later revert cannot hide a violation.
+The rules come from the commit where the branch started. A branch that
+loosens a rule is still judged by the old one, and the change of the rules
+itself is shown to the owner. Earlier versions asked the owner to trust the
+config in a terminal, but an agent could write that trust file too.
+
+There are no hooks. Claude Code, Codex and agy use different hook formats,
+and agy goes on when a hook fails. The same command works in all three and
+in CI, and only CI is out of an agent's reach.
 
 See the [Shipwright reference](../reference/shipwright.md).

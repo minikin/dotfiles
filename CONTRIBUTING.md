@@ -40,7 +40,7 @@ just check       # lint, tests, the secret scan and the commit check, the same a
 
 | Recipe         | Runs                                                                                      |
 | -------------- | ----------------------------------------------------------------------------------------- |
-| `just lint`    | `shellcheck` on `install.sh`, `claude/*.sh`, `scripts/*.sh`, `codex/*.sh`, `bin/*` and `agents/shipwright/hooks/*.sh`, a check that every bats `[[ ]]` and `!` assert ends in `\|\| false`, `zsh -n` on every zsh file including `agy/*.zsh`, `docker compose config -q` on `infra/compose.yaml` when Docker is installed, `lychee --offline` on every Markdown file in the repo, `scripts/check-brewfile.sh`, `scripts/check-prose.sh`, and `actionlint` when it is installed. |
+| `just lint`    | `shellcheck` on `install.sh`, `claude/*.sh`, `scripts/*.sh`, `codex/*.sh` and `bin/*`, a check that every bats `[[ ]]` and `!` assert ends in `\|\| false`, `zsh -n` on every zsh file including `agy/*.zsh`, `docker compose config -q` on `infra/compose.yaml` when Docker is installed, `lychee --offline` on every Markdown file in the repo, `scripts/check-brewfile.sh`, `scripts/check-prose.sh`, and `actionlint` when it is installed. |
 | `just test`    | `bats tests`.                                                                             |
 | `just secrets` | `scripts/check-secrets.sh`, then `gitleaks dir . --config .gitleaks.toml` when gitleaks is installed. |
 | `just commits` | `scripts/check-commits.sh`: every non-merge commit subject in `origin/main..HEAD` (or the range given, `just commits <range>`) follows Conventional Commits. |

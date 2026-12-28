@@ -86,7 +86,7 @@ The script prints a `==` header before each step.
 | 4    | `== external SSD`            | With `DOTFILES_SSD_DIR` mounted: creates `worktrees` and `cargo-home` on the drive and links `cargo-home/config.toml` and `cargo-home/credentials.toml` to their `~/.cargo` copies when the drive has none, since cargo reads its user config and registry tokens only from `CARGO_HOME`. The drive counts as mounted when its `stat` device differs from that of `$HOME`, so a folder left at the mount path on the internal disk does not, and a subfolder of the drive does. Warns when it is not mounted, prints `skip` without it. |
 | 5    | `== Docker on <alias>`       | Only with `DOTFILES_DOCKER_HOST`: creates the docker context with `host=ssh://<alias>` if missing and makes it current. An existing context of that name with another endpoint stops the install with exit 2 before anything is written. With OrbStack installed it runs `orb config set docker.set_context false`, since OrbStack otherwise switches the context back to `orbstack` whenever it starts. Warns when `DOCKER_HOST` or `DOCKER_CONTEXT` is set, because either overrides the current context. Skipped without the `docker` CLI. |
 | 6    | `== Claude Code settings`    | Merges `claude/settings.fragment.json` into `~/.claude/settings.json`.                           |
-| 7    | `== Codex hooks` | Merges `codex/hooks.fragment.json` into `~/.codex/hooks.json`. |
+| 7    | `== old Shipwright hooks and links` | Removes what older versions put into `~/.claude/settings.json`, `~/.codex/hooks.json` and three links. |
 | 8    | `== agy hooks`               | Merges `agy/hooks.fragment.json` into `~/.gemini/config/hooks.json`.                             |
 | 9    | `== T3 Code Antigravity provider config (skills, plugins)` | Ensures `~/.gemini/config/skills.json` and `~/.gemini/config/plugins.json`, then links them into `~/.t3/userdata/providers/antigravity/*/config/` without replacing provider-specific regular files or linking `hooks.json`. |
 | 10   | `== T3 Code config and themes`          | Copies `t3/themes/*.json` as regular files into `~/.t3/userdata/themes/` (stamping `~/.t3/userdata/environment-id`), merges server and desktop preferences and shortcuts, and sets `defaultTheme` in `~/.t3/userdata/settings.json` when `DOTFILES_T3_THEME` is set or on Linux when unset. With `DOTFILES_SSD_DIR` it also sets `worktreesDirectory` to `<drive>/worktrees`, and `--dry-run` prints that value. |
@@ -133,9 +133,6 @@ The script prints a `==` header before each step.
 | `bin/devvm`              | `~/.local/bin/devvm`                  |
 | `bin/t3-server-setup`    | `~/.local/bin/t3-server-setup`        |
 | `bin/gh`                 | `~/.local/bin/gh`                     |
-| `bin/shipwright`         | `~/.local/bin/shipwright`             |
-| `agents/shipwright/hooks/dispatch.sh` | `~/.config/dotfiles/shipwright-hook.sh` |
-| `agents/shipwright/hooks/common.sh` | `~/.config/dotfiles/shipwright-common.sh` |
 | Every folder under `agents/skills/`, from `scripts/skill-links.sh` | Same names under `~/.agents/skills/` (agy, Kimi Code, Grok, the T3 Cursor worker), `~/.codex/skills/` and, unless its `PROVENANCE.md` has a `claude: plugin` line, `~/.claude/skills/` |
 
 Each link is an absolute symlink to the file in the checkout. For each
@@ -265,11 +262,14 @@ replaces it with the old file's mode (read through a symlink, with BSD or GNU `s
 
 ### `~/.codex/hooks.json`
 
-The installer appends the Shipwright matcher groups from
-`codex/hooks.fragment.json` to each event. It leaves existing groups in
-order so their trust entries keep the same positions, and skips an exact
-match on rerun. In Codex, use `/hooks` to review and trust the new hooks.
-See [Shipwright](shipwright.md#hooks).
+The installer adds nothing here. It removes the entries that call
+`~/.config/dotfiles/shipwright-hook.sh`, which older versions added, from
+this file and from `~/.claude/settings.json`, and keeps every other entry.
+Codex ties its trust to the position of a hook, so run `/hooks` once after
+that. It also removes the old links `~/.local/bin/shipwright`,
+`~/.config/dotfiles/shipwright-hook.sh` and
+`~/.config/dotfiles/shipwright-common.sh` when they point into a dotfiles
+checkout.
 
 ### `~/.gemini/config/hooks.json`
 

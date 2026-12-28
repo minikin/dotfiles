@@ -116,11 +116,9 @@ Repos with a `.jj/` folder use jj, colocated with git.
 ## Shipwright workflow
 
 - In a repo with `.agents/shipwright.json`, feature work, fixes and refactors follow the
-  `shipwright` skill: approved design, CRAP gate, style review loop, mutation testing, review
-  panel, and evidence recorded with the `shipwright` CLI.
-- New and edited functions stay at or under the configured CRAP threshold.
+  `shipwright` skill: a design that fresh reviewers read once, then `check.py` on the commits.
+- Report its last line as it is. Only `passed` is a pass.
 - Never add a CRAP allow-list entry or a mutation exclusion without my approval.
-- Agents never push in this workflow. I push.
 
 ## Design and spec workflow (EGM)
 

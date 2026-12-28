@@ -303,7 +303,7 @@ JSON
   s=$(SETTINGS)
   frag="$DOTFILES/claude/settings.fragment.json"
   jq -e --slurpfile f "$frag" '.hooks == $f[0].hooks' "$s"
-  jq -e '(.hooks.Stop | length) == 2 and (.hooks.PreToolUse | length) == 2' "$s"
+  jq -e '(.hooks.Stop | length) == 1 and (.hooks.PreToolUse | length) == 1' "$s"
 }
 
 @test "install: parent dir already linked into the repo is left alone" {
@@ -1113,49 +1113,46 @@ EOF
   [ ! -e "$BATS_TEST_TMPDIR/oit-calls" ]
 }
 
-@test "install: Codex hooks keep prior event order and merge once without editing trust" {
-  mkdir -p "$HOME/.codex"
-  dest="$HOME/.codex/hooks.json"
-  printf '# Owner trust settings\n' >"$HOME/.codex/config.toml"
-  cat >"$dest" <<'JSON'
-{"hooks":{
-  "SessionStart":[{"hooks":[{"type":"command","command":"z-existing"}]},
-                  {"hooks":[{"type":"command","command":"a-existing"}]}],
-  "SubagentStart":[{"hooks":[{"type":"command","command":"my-subagent-hook"}]}]
-}}
-JSON
+@test "install: the old Shipwright hooks and links go, everything else stays" {
+  mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.local/bin" "$HOME/.config/dotfiles"
+  old='{"type":"command","command":"~/.config/dotfiles/shipwright-hook.sh","timeout":30}'
+  mine='{"type":"command","command":"mine"}'
+  printf '{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[%s]},{"matcher":"Edit","hooks":[%s,%s]}],"PostToolUse":[{"hooks":[%s]}]}}\n' \
+    "$old" "$mine" "$old" "$old" | tee "$HOME/.codex/hooks.json" >"$(SETTINGS)"
+  ln -s /old/dotfiles/bin/shipwright "$HOME/.local/bin/shipwright"
+  ln -s /old/dotfiles/agents/shipwright/hooks/dispatch.sh "$HOME/.config/dotfiles/shipwright-hook.sh"
+  ln -s /somewhere/else.sh "$HOME/.config/dotfiles/shipwright-common.sh"
+  before=$(cat "$HOME/.codex/hooks.json")
+  run_install --dry-run
+  [ "$status" -eq 0 ]
+  [ "$(cat "$HOME/.codex/hooks.json")" = "$before" ]
+  [ -L "$HOME/.local/bin/shipwright" ]
   run_install
   [ "$status" -eq 0 ]
-  [[ $output == *'run /hooks to review and trust'* ]] || false
-  jq -e --slurpfile f "$DOTFILES/codex/hooks.fragment.json" '
-    [.hooks.SessionStart[].hooks[].command] ==
-      ["z-existing","a-existing","~/.config/dotfiles/shipwright-hook.sh"] and
-    .hooks.SubagentStart[0].hooks[0].command == "my-subagent-hook" and
-    .hooks.PreToolUse == $f[0].hooks.PreToolUse and
-    .hooks.PostToolUse == $f[0].hooks.PostToolUse and
-    .hooks.Stop == $f[0].hooks.Stop
-  ' "$dest"
-  before=$(count_backups)
+  jq -e --argjson mine "$mine" '. == {hooks: {PreToolUse: [{matcher: "Edit", hooks: [$mine]}]}}' "$HOME/.codex/hooks.json"
+  jq -e '[.hooks.PreToolUse[].hooks[].command] | sort == ["mine", "~/.claude/guard-push.sh"]' "$(SETTINGS)"
+  jq -e '.hooks | has("PostToolUse") | not' "$(SETTINGS)"
+  [ ! -L "$HOME/.local/bin/shipwright" ]
+  [ ! -L "$HOME/.config/dotfiles/shipwright-hook.sh" ]
+  [ -L "$HOME/.config/dotfiles/shipwright-common.sh" ]
+  backups=$(count_backups)
   run_install
   [ "$status" -eq 0 ]
-  [ "$(count_backups)" -eq "$before" ]
-  [ "$(cat "$HOME/.codex/config.toml")" = '# Owner trust settings' ]
+  [ "$(count_backups)" -eq "$backups" ]
 }
 
-@test "install: invalid Codex hooks JSON survives an install failure" {
+@test "install: broken Codex hooks JSON with an old Shipwright entry stays untouched" {
   mkdir -p "$HOME/.codex"
-  dest="$HOME/.codex/hooks.json"
-  printf '{malformed\n' >"$dest"
+  printf '{malformed "~/.config/dotfiles/shipwright-hook.sh"\n' >"$HOME/.codex/hooks.json"
+  before=$(cat "$HOME/.codex/hooks.json")
   run_install
   [ "$status" -eq 1 ]
-  [[ $output == *'Codex hooks merge failed'* ]] || false
-  [ "$(cat "$dest")" = '{malformed' ]
+  [[ $output == *'cannot remove the old Shipwright hooks'* ]] || false
+  [ "$(cat "$HOME/.codex/hooks.json")" = "$before" ]
 }
 
-@test "install: every bundled Claude and Codex handler has an explicit timeout" {
-  for file in claude/settings.fragment.json codex/hooks.fragment.json; do
-    jq -e 'all(.hooks[][] .hooks[]; (.timeout | type == "number" and . > 0))' "$DOTFILES/$file"
-  done
+@test "install: every bundled Claude handler has an explicit timeout" {
+  jq -e 'all(.hooks[][] .hooks[]; (.timeout | type == "number" and . > 0))' "$DOTFILES/claude/settings.fragment.json"
 }
 
 @test "install: Claude updates bundled timeouts without duplicating legacy hook entries" {

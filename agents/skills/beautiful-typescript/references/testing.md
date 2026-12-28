@@ -99,15 +99,15 @@ npx vitest run --coverage --coverage.reporter=lcov
 npx @minikin_/crapts --coverage coverage/lcov.info --base <base> --fail-changed --threshold <N>
 ```
 
-- `<N>` comes from the project config (`crap_threshold` in `.agents/shipwright.json`, or
-  `threshold` in `.crapts.toml`). crapts's own default is 30, so pass the project value.
+- `<N>` comes from the project's own gate command or from `threshold` in `.crapts.toml`. crapts's
+  own default is 30, so pass the value.
   A function fails when its score is strictly above `N`.
 - `<base>` is the revision the branch started from (`$SHIPWRIGHT_BASE` inside a shipwright
   gate). Untouched old code never blocks.
 - `--fail-changed` fails a new function above `N` and an edit that makes a function worse.
   It passes an edited function that stays above `N` without getting worse (verdict `over`
-  in the `changed` block of `--format json`). A gate that holds every edited function to
-  `N`, as shipwright does, fails on verdicts `fail` and `over` from that JSON report.
+  in the `changed` block of `--format json`). To hold every edited function to `N`, as
+  shipwright does, set `fail-changed-over = true` in `.crapts.toml`.
 - Fix a failing function by testing its branches or by splitting it into smaller
   functions with one job each. Raising the threshold or adding an `--allow` or `allow`
   entry needs owner approval.

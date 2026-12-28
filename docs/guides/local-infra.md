@@ -45,9 +45,6 @@ redis-cli --scan --pattern 'session:*'
 redis-cli monitor                                # every command your service sends
 ```
 
-Redis Insight, also from the `Brewfile`, connects to `localhost:6379` for a
-GUI.
-
 ## Kafka with the bundled CLI
 
 `infra kafka <script> ...` runs `/opt/kafka/bin/<script>` inside the broker

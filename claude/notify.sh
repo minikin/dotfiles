@@ -2,13 +2,13 @@
 # Claude Code Notification and Stop hook: a desktop notification titled repo/workspace (from
 # where.sh), the repo name in the main checkout, or the dir name outside a repo.
 # Hooks have no controlling terminal, so instead of writing to /dev/tty this prints
-# {"terminalSequence": ...} and Claude Code emits OSC 777 (Ghostty notification) plus a BEL.
+# {"terminalSequence": ...} and Claude Code emits OSC 777 (desktop notification) plus a BEL.
 # JW_NOTIFY=print prints "title|body" instead, for tests.
 # Never fails: a broken notification must not break the session.
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 input=$(cat 2>/dev/null)
-# Inside T3 Code there is no Ghostty TTY, and T3 handles notifications natively.
+# Inside T3 Code there is no terminal to emit the sequence, and T3 notifies natively.
 [[ -n ${T3CODE_THREAD_ID:-} ]] && exit 0
 fields=$(jq -r '
   def clean: gsub("[\n\t\r]"; " ") | gsub("[\u0000-\u001f\u007f]"; "") | gsub(";"; ",");

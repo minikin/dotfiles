@@ -1,7 +1,7 @@
 # Design
 
 The setup exists to run several coding agents on one repo at the same time,
-each in its own Ghostty split, and to review and land their work without
+each in its own terminal pane, and to review and land their work without
 anything leaking between them, into a public repo, or onto the network. Most
 choices below follow from that.
 
@@ -189,9 +189,9 @@ kafka-ui in a container both reach it. Agents get the same endpoints, and
 `claude/CLAUDE.md` limits their tools to local or dev endpoints and rules out
 `infra reset`, `FLUSHALL` and topic deletion unless you ask.
 
-## Why every split says where it is
+## Why every pane says where it is
 
-With four agents in four splits, the question that costs the most is "which
+With four agents in four panes, the question that costs the most is "which
 one is this?". The directory alone does not answer it. In a workspace the
 prompt showed only `…/fix-retry`, without the repo, and the main checkout
 looked the same. Claude Code titled every tab with its own session title. So
@@ -200,9 +200,9 @@ status line, the tab title, the prompt, the notification and the agent's own
 context.
 
 One script, `where.sh`, computes it, and every caller asks that script. Five
-copies of "find the main repo from `.jj/repo`" would drift apart, and a split
+copies of "find the main repo from `.jj/repo`" would drift apart, and a pane
 whose tab and status line disagree is worse than one with no label. A colour
-from a hash of the name tints the split's background and the status line,
+from a hash of the name tints the pane's background and the status line,
 because a colour is faster to spot than text. It is a hash and not a list
 position, so a workspace keeps its colour when others come and go. The main
 checkout gets no colour: it is the one you work in yourself, and it is the
@@ -242,7 +242,7 @@ inherit it, as they do for mise.
 
 ## Why shell init is cached
 
-Every new tab and split starts a zsh, and an agent setup opens many of them.
+Every new tab and pane starts a zsh, and an agent setup opens many of them.
 `jj`, `fzf`, `starship` and `zoxide` each print an init script that is the
 same until the tool changes, and forking all four cost about 35 ms per
 shell. `zshrc` keeps each script under `~/.cache/zsh/` and runs the tool

@@ -44,7 +44,7 @@ shells that never draw a prompt: scripts, IDE tasks, `zsh -c`. It costs a
 mise lookup on every call, and it covers tools only, not `[env]`.
 
 `.zprofile` runs for login shells and `.zshrc` for interactive ones. An
-interactive login shell, which is what a Ghostty tab is on macOS, runs both,
+interactive login shell, which is what a terminal tab is on macOS, runs both,
 and the hook's tool directories go ahead of the shims. A script started from
 an IDE gets only the shims.
 

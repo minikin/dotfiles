@@ -39,21 +39,18 @@ in the new directory, so mise puts the project's tool versions on `PATH`.
 
 Give the agent its task as usual.
 
-## 3. Start the second agent in a split
+## 3. Start the second agent in a second pane
 
-Press `cmd+d` for a split to the right, and start another agent:
+Open a second pane and start another agent:
 
 ```bash
 cd ~/repos/my-service
 jwc add-metrics
 ```
 
-`cmd+alt+h` and `cmd+alt+l` move between the splits, and `cmd+shift+enter`
-zooms one. When an agent stops to ask you something or finishes, you get a
-notification titled with its workspace name, and Ghostty flashes the split's
-border. The
-[parallel agents](guides/parallel-agents.md) guide has a layout for three or
-more.
+When an agent stops to ask you something or finishes, you get a notification
+titled with its workspace name, and the terminal rings the bell. The
+[parallel agents](guides/parallel-agents.md) guide covers three or more.
 
 ## 4. Read the status line
 
@@ -78,7 +75,7 @@ operation log.
 
 ## 5. Review from the main checkout
 
-Press `cmd+shift+d` for a split below and stay in `~/repos/my-service`.
+Open another pane and stay in `~/repos/my-service`.
 Every workspace's working copy shows up there as `<name>@`:
 
 ```bash
@@ -97,7 +94,7 @@ rebasing the stack before you push.
 
 ## 6. Push and open a pull request
 
-Go back to the agent's split, or switch to its workspace with `jws`, then:
+Go back to the agent's pane, or switch to its workspace with `jws`, then:
 
 ```bash
 jpush

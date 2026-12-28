@@ -1,12 +1,10 @@
 # On Linux, install.sh --brew drops every cask and every line tagged "# macos-only".
 
 # Terminal
-cask "ghostty"
+cask "rex-app"             # the main terminal. install.sh runs `rex skill setup` for the agents
 cask "font-jetbrains-mono-nerd-font"
 brew "bash"
 brew "tmux"
-brew "zellij"
-brew "nushell"
 brew "btop"
 brew "terminal-notifier"  # macos-only
 
@@ -24,7 +22,6 @@ brew "navi"               # Ctrl-G: saved workflows from navi/*.cheat
 brew "jq"
 brew "ripgrep"
 brew "atuin"
-brew "carapace"
 brew "coreutils"
 brew "fd"
 brew "flock"
@@ -45,7 +42,6 @@ brew "git-delta"
 brew "gh"                 # GitHub CLI: gh pr create for pushed workspaces
 tap "hewigovens/tap"
 cask "hewigovens/tap/jayjay", trusted: true
-cask "kaleidoscope"
 cask "github"
 
 # Tooling
@@ -56,7 +52,6 @@ brew "just"
 brew "uv"
 brew "prek"
 brew "sccache"
-brew "pyenv"
 brew "rbenv"
 brew "ruff"
 brew "watchman"
@@ -76,7 +71,6 @@ cask "xykong/tap/flux-markdown", trusted: true
 cask "zed"
 cask "openinterminal"
 cask "proxyman"
-cask "datagrip"
 cask "spokenly"
 
 # AI
@@ -98,7 +92,6 @@ brew "herdr"
 brew "libpq"              # Postgres client tools (keg-only: add $(brew --prefix libpq)/bin to PATH for psql)
 brew "redis"              # redis-cli (server runs in Docker)
 brew "kcat"               # Kafka produce/consume/metadata
-cask "redis-insight"
 brew "mkcert"
 brew "pinentry-mac"       # macos-only
 

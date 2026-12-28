@@ -5,7 +5,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="license MIT"></a>
 </p>
 
-<!-- hero: Ghostty with three agents in splits, light/dark picture -->
+<!-- hero: three agents in terminal panes, light/dark picture -->
 
 A macOS terminal setup for running several AI coding agents in parallel, each
 in its own jj workspace. `jwc fix-retry` creates a workspace next to the repo,
@@ -14,7 +14,7 @@ Claude Code there. The agents never share a working directory, and every
 change they make is visible from the main checkout, where you review it and
 push it as a bookmark named after the workspace.
 
-The repo holds the configs for Ghostty, zsh, starship, jj (Jujutsu), mise,
+The repo holds the configs for zsh, starship, jj (Jujutsu), mise,
 just and Claude Code, one rules file that Claude Code, Codex and Antigravity
 (`agy`) share, plus a Docker Compose file for a local Redis, Kafka and Jaeger
 stack. `install.sh` symlinks them into `$HOME`, so editing `~/.zshrc`
@@ -68,7 +68,7 @@ and `jreview --codex feat-x` asks Codex for a read-only review of a Claude
 agent's work. `just doctor` in the dotfiles checkout checks the links, the
 agent logins and the Homebrew packages in one run.
 
-Open a split with `cmd+d` and start the next one the same way. While they
+Open another terminal pane and start the next one the same way. While they
 work, review from the main checkout. Each workspace's working copy shows up
 as `<name>@`, and `jj dft` is a structural diff through difftastic:
 
@@ -151,8 +151,8 @@ changes nothing:
 
 ```console
 $ just drift
-linked       ~/.config/ghostty/config
 linked       ~/.zshrc
+linked       ~/.config/zsh/jj.zsh
 DIFFERS      ~/.claude/statusline.sh
 ```
 

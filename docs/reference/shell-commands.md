@@ -20,7 +20,7 @@ sets up. `<x>` is required, `[x]` is optional.
 | `jland`            | `zsh/jj.zsh`     | `[rev]`              | Move the trunk bookmark to `rev` (default `work()`) and push it. |
 | `sign-as`          | `zsh/sign.zsh`   | `[work\|personal\|status]` | Show this repo's commit identity, or switch it between the main and the second identity. |
 | `infra`            | `zsh/infra.zsh`  | `[subcommand] [args...]` | Drive the local Docker stack.                             |
-| `reload`           | `zsh/reload.zsh` | none                 | Check every config, then restart zsh. Tells you to press `cmd+shift+,` for Ghostty. |
+| `reload`           | `zsh/reload.zsh` | none                 | Check every config, then restart zsh.                         |
 | `remote-check`     | `zsh/remote.zsh` | none                 | Read-only: check Tailscale, Remote Login, mosh, the ssh `PATH` and herdr, so the phone can reach this Mac, see [Phone access](../guides/phone-access.md). Returns 1 when a line starts with `!!`. |
 | `rbtop`            | `zsh/rex.zsh`    | `[host...]`          | Open a Rex tab with slim `btop` (CPU, mem, disks, battery, GPU) here and on each host over `ssh -t`. No args uses `REX_BTOP_HOSTS`. |
 | `navi-trust`       | `zsh/navi.zsh`   | none                 | Load this repo's `.navi/` workflows from now on.              |
@@ -44,7 +44,6 @@ sets up. `<x>` is required, `[x]` is optional.
 | `CLAUDECODE` | `zsh/jj.zsh`, the agent pre-push hook | Set by Claude Code in its shells. Any non-empty value turns off the repo-entry hint, the tab title and the tint, and marks a `git push` as an agent's. |
 | `CODEX_SANDBOX`, `CODEX_THREAD_ID`, `CODEX_CI`, `OPENCODE` | the agent pre-push hook | Set by Codex and opencode in the commands they run. Any non-empty value marks a `git push` as an agent's. |
 | `T3CODE_THREAD_ID` | `claude/guard-push.sh`, the agent pre-push hook | Set by T3 Code in its thread sessions. Also triggers the `pre-push` guard by itself, and in a plain git worktree permits up to one fast-forward feature-branch update while keeping `jj` workspaces blocked. |
-| `GHOSTTY_BIN` | `reload` | The Ghostty binary to validate the config with. Without it, `ghostty` on `PATH`, else `/Applications/Ghostty.app/Contents/MacOS/ghostty`. |
 | `NAVI_CONFIG_YAML` | navi | Set by `zsh/navi.zsh` to the palette's column layout, unless it is already set or `${NAVI_CONFIG:-~/.config/navi/config.yaml}` exists. |
 | `NAVI_DEFAULT_PATH` | `zsh/navi.zsh` | navi's default cheats folder, first in `NAVI_PATH`. Default `~/.local/share/navi/cheats`. |
 | `NAVI_TRUST_FILE` | `zsh/navi.zsh` | The trusted-repos list. Default `~/.config/navi/trusted-repos`. |
@@ -80,7 +79,7 @@ machines there in `~/.zshrc.local`, for example
 `REX_BTOP_HOSTS='mac-b.example vm.example'`. Arguments replace that list.
 Needs `rex`, `jq` and `btop` on `PATH`, plus `ssh` and `scp` when any host is
 set. Prints `rbtop: Rex session <label> (...)` and, when a Rex app client is
-connected, selects that session so the panes show up there (not in Ghostty).
+connected, selects that session so the panes show up there.
 When run inside Rex, it resolves `REX_BLOCK` to a `session:` id before
 selecting, because the app's Go to Session action rejects a block id.
 
@@ -535,13 +534,14 @@ from [`where.sh`](../guides/claude-code.md#where-an-agent-works):
 `<repo>/<workspace>` in a jj workspace or git worktree, the repo name in the
 main checkout, and the `~`-relative directory outside a repo. While a command
 runs, the title is followed by ` · ` and the first 40 characters of the
-command. `ghostty/config` sets `no-title` in `shell-integration-features`,
-because Ghostty's own title would overwrite this one.
+command. A terminal that writes its own title has to be told not to, or it
+overwrites this one.
 
-In a workspace or worktree it also tints the split's background in the
-workspace's colour, the same colour as its status line, so splits are easy to
-tell apart. The tint is the Catppuccin colour at 12% over Mocha's background
-in dark mode, and at 10% over Latte's in light mode. The mode is read from
+In a workspace or worktree it also tints the pane's background in the
+workspace's colour, the same colour as its status line, so panes are easy to
+tell apart. The six dark tints are each a Catppuccin colour at 12% over
+Catppuccin Mocha's background, and the light ones at 10% over Latte's. The
+light or dark mode is read from
 macOS only when the tint changes, so after switching it, the next workspace
 you enter gets the new shade. Leaving the workspace and exiting the shell
 reset the background (OSC 111). So does the first prompt of a new shell,
@@ -767,7 +767,6 @@ replaces a working shell:
 
 | Step | On failure |
 | ---- | ---------- |
-| `ghostty +validate-config`, when Ghostty is installed. On success prints `ghostty: config valid, press cmd+shift+, to apply it` | Ghostty's own error |
 | `jj config list`, when jj is installed | `reload: jj config is invalid, see: jj config list` |
 | `zsh -n` on `~/.zshrc` and every `~/.config/zsh/*.zsh` | `reload: syntax error in <file>, see: zsh -n <file>` |
 
@@ -776,9 +775,8 @@ script cache `~/.cache/zsh/init-*.zsh` (under `$XDG_CACHE_HOME` when set), print
 `zsh: restarting` and runs `exec zsh`. Shell variables you set by hand in
 that shell are gone afterwards. Exported variables survive.
 
-Ghostty is only checked, not reloaded: press `cmd+shift+,` (its
-`reload_config` action). jj, mise and starship read their config on every
-command or prompt and need nothing.
+jj, mise and starship read their config on every command or prompt and need
+nothing.
 
 ## navi-trust and navi-untrust
 

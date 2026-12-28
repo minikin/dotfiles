@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Configure OpenInTerminal on macOS: bootstrap the app once when its group container or
-# AppleScript helpers are missing, set Ghostty and Zed as defaults with Zed on the top level of
+# AppleScript helpers are missing, set Zed as the default editor and put it on the top level of
 # Finder's context menu (no submenu), and request enabling its FinderSync extension.
 # Safe to re-run. Usage: ./scripts/configure-openinterminal.sh [--dry-run] | --help
 set -euo pipefail
@@ -48,7 +48,6 @@ fi
 
 # FirstSetup=true goes last so an interrupted write never marks setup complete with missing keys.
 write_defaults() {
-  defaults -container "$GROUP" write "$GROUP" DefaultTerminal -string Ghostty &&
   defaults -container "$GROUP" write "$GROUP" DefaultEditor -string Zed &&
   defaults -container "$GROUP" write "$GROUP" HideContextMenuItems -bool false &&
   defaults -container "$GROUP" write "$GROUP" ContextMenuUseSubmenu -bool false &&
@@ -65,7 +64,7 @@ if write_defaults 2>/dev/null; then
 elif [[ ! -d $GROUP_DIR ]]; then
   echo "skip OpenInTerminal defaults: launch $APP once to initialize $GROUP, then re-run"
 else
-  echo "skip OpenInTerminal defaults: macOS blocked non-interactive access to $GROUP (re-run from Ghostty and click Allow, or set Zed in OpenInTerminal Preferences)"
+  echo "skip OpenInTerminal defaults: macOS blocked non-interactive access to $GROUP (re-run from your terminal and click Allow, or set Zed in OpenInTerminal Preferences)"
 fi
 
 if command -v pluginkit >/dev/null 2>&1; then

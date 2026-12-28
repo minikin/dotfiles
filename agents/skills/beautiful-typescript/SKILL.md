@@ -70,6 +70,7 @@ shipwright config at `.agents/shipwright.json`). Otherwise:
 ```bash
 npx tsc --noEmit
 npx biome check .                # or the project's ESLint run
+npx knip                         # unused files, exports, and dependencies
 npx vitest run --coverage --coverage.reporter=lcov
 npx @minikin_/crapts --coverage coverage/lcov.info --base <base> --fail-changed --threshold <N>
 saboteur check --base <base>     # diff-only mutation testing (needs saboteur.toml)

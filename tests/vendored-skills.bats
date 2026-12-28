@@ -145,7 +145,7 @@ EOF
       "$REPO_ROOT/agents/surface.json" >/dev/null ||
       { echo "plugin $id is uninstalled or not in keep_enabled but marked claude: plugin"; return 1; }
   done < <(sed -n 's/^claude: plugin //p' "$REPO_ROOT"/agents/skills/*/PROVENANCE.md | sort -u)
-  [ "$n" -eq 3 ]
+  [ "$n" -eq 1 ]
   grep -qx 'claude: plugin frontend-design@claude-plugins-official' "$REPO_ROOT/agents/skills/frontend-design/PROVENANCE.md"
 }
 

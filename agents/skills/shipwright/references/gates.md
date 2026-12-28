@@ -58,6 +58,10 @@ between `HEAD` and the point where it left the target branch.
   the first run, because changed lines go to a model.
 - **Properties**: `proptest`. Commit `proptest-regressions/`. Put the limits into the strategy: 0,
   1, `MAX`, empty, not ASCII.
+- **Dead code and unused deps**: enable `unreachable_pub = "warn"` in `[lints.rust]` alongside
+  `cargo clippy --workspace --all-targets -- -D warnings` (catches `pub` items that are unreachable
+  inside binaries or private modules), and run `cargo machete` to catch unused crates in
+  `Cargo.toml`.
 - nextest runs no doctests. Add `cargo test --workspace --doc` when the repository has some.
 
 ## TypeScript
@@ -67,6 +71,8 @@ between `HEAD` and the point where it left the target branch.
   Set `fail-changed-over = true` in `.crapts.toml` and guard that file. Without it an edited
   function above the threshold passes as long as it does not get more complex.
 - **Mutation**: saboteur with `examples/typescript.toml`.
+- **Dead code and unused deps**: `npx knip` (catches unused files, exports, types, and
+  `package.json` dependencies).
 - **Properties**: `fast-check`. Print the seed on a failure and keep the case as a normal test.
 
 ## Terraform, Helm and other configuration

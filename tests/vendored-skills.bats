@@ -77,6 +77,7 @@ backend-development-temporal-python-testing
 backend-development-workflow-orchestration-patterns
 beautiful-rust-review
 beautiful-typescript
+bombadil
 eng-writing
 frontend-design
 helm-gitops

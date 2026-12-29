@@ -43,6 +43,34 @@ checks the machine, asks for your identity, shows you the dry run and waits
 for your OK before it installs. [Install](docs/install.md) has both paths,
 what gets backed up, how to verify and how to uninstall.
 
+## Update on Mac and Linux VM
+
+Pull `main`, re-run `install.sh` and sync global `mise` tools on each machine:
+
+```bash
+cd "$DOTFILES_DIR"
+jj git fetch && jj new 'main@origin'   # plain git: git pull --ff-only origin main
+./install.sh --dry-run
+./install.sh
+mise install
+```
+
+To also upgrade Homebrew packages, `agy`, `uv` tools and `rustup`, run
+`just update` (on Linux, `--brew` automatically skips macOS casks and
+`# macos-only` formulae).
+
+One-liner for a remote Linux VM over SSH:
+
+```bash
+ssh <vm-host> 'cd ~/dotfiles && git pull --ff-only origin main && ./install.sh && mise install'
+```
+
+After updating, run `reload` in zsh. When hooks or shared rules change, run
+`/hooks` once in Codex and quit and reopen Antigravity (`Cmd+Q`) on macOS to
+reload `GEMINI.md` and the skills list. See
+[Updating the dotfiles](docs/guides/updating.md) for editing configs and
+checking drift.
+
 ## Quick start
 
 An agent workspace needs a jj repo. In an existing git repo, run this once.

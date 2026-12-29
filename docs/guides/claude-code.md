@@ -201,7 +201,7 @@ their names.
 
 The global rules tell agents never to push, and a `PreToolUse` hook on the
 `Bash` tool enforces it for agents in workspaces and worktrees. `~/.claude/guard-push.sh`
-reads the command and the hook's `cwd`, and exits 2 when both hold:
+reads the command and the hook's `cwd`, and by default exits 2 when both hold:
 
 - the command matches `git push` or `jj git push` at its start or after
   whitespace, `;`, `&` or `|`, also with global options between the words,
@@ -229,6 +229,38 @@ config, and a resolved live (`git ls-remote --symref`) or local
 (`refs/remotes/<remote>/HEAD`) default branch. jj 0.46 does not run git hooks,
 so a `jj git push` inside a script still gets through. Together they are a
 backstop for the global rule, not a sandbox.
+
+### Allow signed task pushes temporarily
+
+On the machine that needs the exception, create
+`~/.config/dotfiles/push-exception` by hand. Keep it outside the repo.
+Use a regular file you own and set its mode to `600`. The installer and
+updates leave it alone. Remove it to revoke access early.
+
+Replace all four example values. Use Unix seconds for an expiry in the
+next 31 days. Copy the single URL from `git remote get-url --push --all origin`
+and the SHA256 fingerprint from `ssh-keygen -lf` on your public key.
+
+```text
+until=1800000000
+url=https://example.invalid/demo.git
+branch=feat/item-
+key=SHA256:REPLACE_WITH_YOUR_SSH_FINGERPRINT
+```
+
+In a Git worktree with `feat/item-42` checked out, the example permits
+only this command for that branch.
+
+```sh
+git push origin refs/heads/feat/item-42:refs/heads/feat/item-42
+```
+
+The pre-push hook that `jw` installs is separate and can still block such a push.
+Check that your local `origin` tracking refs are current. The guard uses
+them to identify new commits without contacting the server. It requires
+at least one new commit. Git must report a good signature from the specified
+key on every new commit. [File and push rules](../reference/files.md#local-push-exception)
+apply only to this Claude hook. A jj workspace stays blocked.
 
 ## `JJ_EDITOR=false`
 

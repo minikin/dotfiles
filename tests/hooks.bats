@@ -226,3 +226,195 @@ guard() {
   run bash "$(GUARD)" <<<'not json'
   [ "$status" -eq 0 ]
 }
+
+test_signer() {
+  ssh-keygen -q -t ed25519 -N '' -C test@example.com -f "$HOME/$1"
+  printf 'test@example.com %s\n' "$(cat "$HOME/$1.pub")" >>"$HOME/allowed_signers"
+}
+
+signed_worktree() {
+  unset SSH_AUTH_SOCK
+  wt="$HOME/work"
+  url=https://example.invalid/demo.git
+  ref=refs/heads/feat/item-42
+  push="git push origin $ref:$ref"
+  exception="$HOME/.config/dotfiles/push-exception"
+  mkdir -p "${exception%/*}"
+  test_signer owner
+  git init -q -b main "$HOME/repo"
+  git -C "$HOME/repo" commit -q --allow-empty -m base
+  git -C "$HOME/repo" remote add origin "$url"
+  git -C "$HOME/repo" update-ref refs/remotes/origin/main HEAD
+  git -C "$HOME/repo" worktree add -q -b feat/item-42 "$wt"
+  git -C "$wt" config gpg.format ssh
+  git -C "$wt" config gpg.ssh.allowedSignersFile "$HOME/allowed_signers"
+  git -C "$wt" commit -q --allow-empty -S"$HOME/owner" -m signed
+  fingerprint=$(ssh-keygen -lf "$HOME/owner.pub" | awk '{print $2}')
+  expiry=$(( $(date +%s) + 3600 ))
+  write_exception
+}
+
+write_exception() {
+  cat >"$exception" <<RULE
+# Local push rule
+
+branch=${1-feat/item-}
+url=$url
+key=$fingerprint
+until=$expiry
+RULE
+  chmod 600 "$exception"
+}
+
+@test "guard: allows only the exact signed worktree push while the file exists" {
+  signed_worktree
+  git -C "$wt" commit -q --allow-empty -S"$HOME/owner" -m second
+  guard "$wt" "$push"
+  [ "$status" -eq 0 ]
+  mv "$exception" "$HOME/saved"
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: rejects expired, distant, malformed and overflowing dates" {
+  signed_worktree
+  local now
+  now=$(date +%s)
+  for expiry in "$(( now - 1 ))" "$(( now + 32 * 86400 ))" "0x7fffffff" "$expiry.5" "184467440737095516160"; do
+    write_exception
+    guard "$wt" "$push"
+    [ "$status" -eq 2 ]
+  done
+}
+
+@test "guard: rejects links and group or other writable exceptions" {
+  signed_worktree
+  for mode in 620 602; do
+    chmod "$mode" "$exception"
+    guard "$wt" "$push"
+    [ "$status" -eq 2 ]
+  done
+  chmod 600 "$exception"
+  mv "$exception" "$HOME/saved"
+  ln -s "$HOME/saved" "$exception"
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: rejects unknown, duplicate, missing, empty and malformed fields without evaluation" {
+  signed_worktree
+  for line in 'extra=$(touch "$HOME/ran")' "url=$url" ' # comment' 'branch'; do
+    write_exception
+    echo "$line" >>"$exception"
+    guard "$wt" "$push"
+    [ "$status" -eq 2 ]
+    [ ! -e "$HOME/ran" ]
+  done
+  for prefix in '' 'feat/.*-' 'feat/item-4' 'other-'; do
+    write_exception "$prefix"
+    guard "$wt" "$push"
+    [ "$status" -eq 2 ]
+  done
+  write_exception
+  fingerprint+=x write_exception
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+  sed "s/^key=.*/key=/" "$exception" >"$HOME/saved" && cat "$HOME/saved" >"$exception"
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+  write_exception
+  sed '/^url=/d' "$exception" >"$HOME/saved" && cat "$HOME/saved" >"$exception"
+  printf 'url=%s\0\n' "$url" >>"$exception"
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+  echo "until=$expiry" >"$exception"
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: rejects a wrong or a second URL of origin, for push and for fetch" {
+  signed_worktree
+  other=https://example.invalid/other.git
+  git -C "$wt" remote set-url --push origin "$url"
+  guard "$wt" "$push"
+  [ "$status" -eq 0 ]
+  git -C "$wt" remote set-url --add --push origin "$other"
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+  git -C "$wt" config --unset-all remote.origin.pushurl
+  git -C "$wt" remote set-url --push origin "$other"
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+  git -C "$wt" remote set-url --push origin "$url"
+  git -C "$wt" remote set-url origin "$other"
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: rejects main, mismatched refs, another branch, force and extra words" {
+  signed_worktree
+  git -C "$wt" branch feat/item-43 HEAD
+  for cmd in "git push origin refs/heads/main:refs/heads/main" "$push"3 "${push//42/43}" \
+    "git push --force origin $ref:$ref" "$push --force" "$push extra" "$push"$'\n' "jj $push"; do
+    guard "$wt" "$cmd"
+    [ "$status" -eq 2 ]
+  done
+  run bash "$(GUARD)" <<<"{\"cwd\":\"$wt\",\"tool_input\":{\"command\":\"$push\\u0000\"}}"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: rejects mirror, followTags and even explicit false recursion settings" {
+  signed_worktree
+  for setting in remote.origin.mirror=true push.followTags=true push.recurseSubmodules=false submodule.recurse=false \
+    push.pushOption=ci.skip remote.origin.vcs=other remote.origin.receivepack=other; do
+    git -C "$wt" config "${setting%=*}" "${setting#*=}"
+    guard "$wt" "$push"
+    [ "$status" -eq 2 ]
+    git -C "$wt" config --unset "${setting%=*}"
+  done
+}
+
+@test "guard: rejects unsigned history even with a signed replacement or signed tip" {
+  signed_worktree
+  git -C "$wt" commit -q --allow-empty -m unsigned
+  git -C "$wt" replace HEAD HEAD^
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+  git -C "$wt" replace -d HEAD
+  git -C "$wt" commit -q --allow-empty -S"$HOME/owner" -m tip
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: rejects a different trusted signer and an empty outgoing range" {
+  signed_worktree
+  test_signer other
+  git -C "$wt" commit -q --allow-empty -S"$HOME/other" -m other
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+  git -C "$wt" update-ref refs/remotes/origin/feat/item-42 HEAD
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: a local exception never allows a jj workspace push" {
+  signed_worktree
+  make_workspace
+  # Git answers there as in the worktree, so only the kind of the place is left to stop it.
+  cp "$wt/.git" "$HOME/src/app-ws/feat/.git"
+  [ "$(git -C "$HOME/src/app-ws/feat" symbolic-ref HEAD)" = "$ref" ]
+  guard "$HOME/src/app-ws/feat" "$push"
+  [ "$status" -eq 2 ]
+}
+
+@test "guard: rejects more new commits than it can check in time" {
+  signed_worktree
+  local tree=$(git -C "$wt" rev-parse 'HEAD^{tree}') head=$(git -C "$wt" rev-parse HEAD) i
+  for i in $(seq 30); do head=$(git -C "$wt" commit-tree -p "$head" -m "$i" "$tree"); done
+  git -C "$wt" update-ref "$ref" "$head"
+  git() { [[ " $* " != *" log "* ]] || touch "$HOME/checked"; command git "$@"; }
+  export -f git
+  guard "$wt" "$push"
+  [ "$status" -eq 2 ]
+  [ ! -e "$HOME/checked" ]
+}

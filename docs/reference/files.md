@@ -39,7 +39,7 @@ file edits the repo. `just drift` reports the state of each linked file.
 | Every folder under `agents/skills/` | linked: the same name under `~/.agents/skills/` (agy, Kimi Code, Grok, the T3 Cursor worker), `~/.claude/skills/` and `~/.codex/skills/`, listed by `scripts/skill-links.sh`. A folder whose `PROVENANCE.md` has a `claude: plugin <id>` line skips `~/.claude/skills/`, because Claude loads it from that plugin. A folder in the way is backed up to `~/.config/dotfiles/skill-backups/` and recorded in its `MANIFEST.tsv` | The skill set every CLI loads: Shipwright, review-prs and the stack skills, plus vendored skills (Rust, property testing, Python, Node, React, frontend, UI, security review, AWS and backend patterns). `agents/skill-inventory.txt` lists every folder. Each `PROVENANCE.md` names the source, the path inside it, and a 40-character commit or a `tree-sha256` of the copied files with the command that reproduces it. A vendored skill changes only by re-vendoring: copy the new upstream files and update its `PROVENANCE.md`. `scripts/sync-agent-surface.py` drops vendored names from the skill updaters' lock files, so no updater writes through a link into the repo. |
 | `claude/statusline.sh`          | linked: `~/.claude/statusline.sh`           | Claude Code status line: `repo/workspace · change bookmarks description · model · context % · cost`, or `git:<branch>` outside jj. |
 | `claude/notify.sh`              | linked: `~/.claude/notify.sh`               | `Notification` and `Stop` hook: a desktop notification titled `<repo>/<workspace>`, sent through the hook's `terminalSequence` output. See [Claude Code](../guides/claude-code.md#notifications). |
-| `claude/guard-push.sh`          | linked: `~/.claude/guard-push.sh`           | `PreToolUse` hook on `Bash`: blocks `git push` and `jj git push` from a jj workspace or git worktree with exit 2. See [Claude Code](../guides/claude-code.md#push-guard). |
+| `claude/guard-push.sh`          | linked: `~/.claude/guard-push.sh`           | `PreToolUse` hook on `Bash`: blocks `git push` and `jj git push` from a jj workspace or git worktree with exit 2 unless a [local push exception](#local-push-exception) applies in a Git worktree. See [Claude Code](../guides/claude-code.md#push-guard). |
 | `claude/session-context.sh`     | linked: `~/.claude/session-context.sh`      | `SessionStart` hook: tells the agent its repo, workspace and root, and titles an untitled workspace session `<repo>/<workspace>`. See [Claude Code](../guides/claude-code.md#session-context). |
 | `claude/where.sh`               | linked: `~/.claude/where.sh`                | Repo, workspace, root and colour of a directory, for the status line, the hooks, the zsh title and tint, and starship. See [Claude Code](../guides/claude-code.md#where-an-agent-works). |
 | `claude/settings.fragment.json` | merged into `~/.claude/settings.json`       | Allow list of read-only jj commands, deny `jj *--tool*` and `jj *--config*`, `env.JJ_EDITOR = "false"`, `statusLine`, `preferredNotifChannel = "notifications_disabled"`, the Bash `sandbox` settings with auto-allow and generic registry domains, left off until you turn it on, and `hooks` for `Notification`, `SessionStart`, `Stop`, `PreToolUse` and `PostToolUse`. |
@@ -57,6 +57,38 @@ None of these are in the repo. See [install.sh](install-sh.md#what-it-writes).
 | `~/.gitconfig`                         | Signing keys, `includeIf` for the second identity's folder if any, `alias.dft`, and `user.name` and `user.email` copied from jj. |
 | `~/Library/Group Containers/group.wang.jianing.app.OpenInTerminal/Library/Preferences/group.wang.jianing.app.OpenInTerminal.plist` | Shared App Group defaults written by `scripts/configure-openinterminal.sh` on macOS when `/Applications/OpenInTerminal.app` exists (Zed on the top-level Finder context menu without a submenu). `OpenInTerminal.app` writes its `.scpt` helpers on first launch. |
 | `*.bak-<YYYYmmdd-HHMMSS>`              | Anything the script replaced, with `.1`, `.2` on same-second merged JSON backups. |
+
+## Local push exception
+
+Only the owner creates `~/.config/dotfiles/push-exception`. Neither
+`install.sh` nor updates manage it. The [push guard](../guides/claude-code.md#push-guard)
+requires a regular file owned by the current user. It rejects symlinks
+and files writable by the group or others.
+
+Use one `name=value` line per field. Each field must appear exactly once
+with a nonempty value. Only empty lines and lines starting with `#` may
+also appear. The guard parses the file as data. A missing or invalid file
+grants no exception.
+
+| Field | Required value |
+| --- | --- |
+| `until` | Decimal Unix seconds, strictly in the future and at most 31 days ahead. |
+| `url` | The exact, sole URL of `origin`, for fetch and for push. |
+| `branch` | A prefix matching `^[a-z0-9][a-z0-9/_-]*-$`. |
+| `key` | The signing key's SSH fingerprint, `SHA256:` followed by 43 unpadded base64 characters. |
+
+Only a Git worktree qualifies. Both the working directory and command must
+contain only printable ASCII. The command must be exactly
+`git push origin <ref>:<ref>`. Both refs must equal the symbolic `HEAD`
+and consist of `refs/heads/`, the prefix and one or more decimal digits.
+
+`remote.origin.mirror` and `push.followTags` must be false or unset.
+`push.recurseSubmodules`, `push.pushOption`, `submodule.recurse`,
+`remote.origin.vcs` and `remote.origin.receivepack` must be unset.
+The guard checks commits reachable from the branch but absent from local
+`refs/remotes/origin/*` history. The range must contain 1 to 30 commits.
+Every commit must report `G` and the configured fingerprint in Git's
+`%G? %GF` output.
 
 ## Packages
 
@@ -103,7 +135,7 @@ These stay in the repo and are not installed.
 | `tests/jj.bats`            | `jw` and its agent pre-push hook (each agent variable, the `T3CODE_THREAD_ID` plain-git worktree fast-forward feature-branch exemption, refreshed on reuse, a hook of yours or a symlink kept, a write failure), `jwc` and `jwx` (keys removed, marker set, the missing Codex profile), `jreview` (`--model`, `--codex`, option errors), `jws` and `jwst` with colours, `jsync`, `jwrm` and `jwrm --merged`, `jdone`, `jpush`, `jland`, `jj tug`, workspace slots and ports, and the tab title and tint in temporary jj repos. |
 | `tests/where.bats`         | `claude/where.sh` in a jj workspace, its subdirectory, a workspace inside the main checkout, the main checkout, a git worktree, a git worktree inside a jj repo and outside a repo, colour, `--colour`, no op log writes. |
 | `tests/statusline.bats`    | `claude/statusline.sh` in a workspace, its subdirectory, the main checkout, a git worktree and outside jj, empty input, no op log writes, context percentage and its fallback, cost.                  |
-| `tests/hooks.bats`         | `claude/notify.sh` titles, bodies, escaping, JSON output and silent exit under `T3CODE_THREAD_ID`, `claude/session-context.sh` with its `sessionTitle` rules, and `claude/guard-push.sh` with global options, in a workspace, a subdirectory, a git worktree (including the `T3CODE_THREAD_ID` non-force explicit feature-branch push exemption), a worktree inside a jj repo, the main checkout and outside a repo. |
+| `tests/hooks.bats`         | `claude/notify.sh` titles, bodies, escaping, JSON output and silent exit under `T3CODE_THREAD_ID`, `claude/session-context.sh` with its `sessionTitle` rules, and `claude/guard-push.sh` with global options, in a workspace, a subdirectory, a git worktree (including the local signed push exception and the `T3CODE_THREAD_ID` non-force explicit feature-branch push exemption), a worktree inside a jj repo, the main checkout and outside a repo. |
 | `tests/sign.bats`          | `sign-as personal`, `sign-as work` and `sign-as status` in a temporary jj repo, multi-valued local `github.user` handling, and failures without `personal.gitconfig` or outside a repo. |
 | `tests/gh.bats`            | `bin/gh`: symlink, hard-link, relative `PATH`, `CDPATH` and duplicate-copy recursion guards, account precedence (`--local`, `$DOTFILES_PERSONAL_DIR` including non-`includeIf` repos, worktrees and reversed global order, inherited `--includes`), `GH_TOKEN` and `GITHUB_TOKEN` pass-through, `auth` and meta-command skips, `bash -x` token redaction, missing login warning, missing real `gh` exit 127. |
 | `tests/commits.bats`       | `scripts/check-commits.sh`: conventional subjects pass, other subjects fail and are named, commits before the range and merge commits are skipped. |
